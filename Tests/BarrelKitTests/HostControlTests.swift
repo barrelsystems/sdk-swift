@@ -46,7 +46,7 @@ private func mockSession() -> URLSession {
     let control = HostControl(
       params: HostControlParams(
         connection: BackendConnection(
-          baseURL: "https://example.com", credential: "cred", installationId: "install-1"),
+          baseURL: "https://example.com", projectToken: "cred", installationId: "install-1"),
         getTrustedKeyPEM: { "key" }, adapter: adapter, recordVersionExpectation: { _ in },
         clearVersionExpectation: {}, completeDeferredTermination: {}, syncApplyingState: {},
         session: mockSession()))
@@ -61,7 +61,7 @@ private func mockSession() -> URLSession {
     let control = HostControl(
       params: HostControlParams(
         connection: BackendConnection(
-          baseURL: "https://example.com", credential: "cred", installationId: "install-1"),
+          baseURL: "https://example.com", projectToken: "cred", installationId: "install-1"),
         getTrustedKeyPEM: { "key" }, adapter: adapter, recordVersionExpectation: { _ in },
         clearVersionExpectation: {}, completeDeferredTermination: {}, syncApplyingState: {},
         session: mockSession()))
@@ -82,7 +82,7 @@ private func mockSession() -> URLSession {
     let control = HostControl(
       params: HostControlParams(
         connection: BackendConnection(
-          baseURL: "https://example.com", credential: "cred", installationId: "install-1"),
+          baseURL: "https://example.com", projectToken: "cred", installationId: "install-1"),
         getTrustedKeyPEM: { "key" }, adapter: adapter, recordVersionExpectation: { _ in },
         clearVersionExpectation: {},
         completeDeferredTermination: {},
@@ -117,7 +117,7 @@ private func mockSession() -> URLSession {
     let control = HostControl(
       params: HostControlParams(
         connection: BackendConnection(
-          baseURL: "https://example.com", credential: "cred", installationId: "install-1"),
+          baseURL: "https://example.com", projectToken: "cred", installationId: "install-1"),
         getTrustedKeyPEM: {
           testPublicKeyPEM(fromRawEd25519PublicKey: privateKey.publicKey.rawRepresentation)
         },

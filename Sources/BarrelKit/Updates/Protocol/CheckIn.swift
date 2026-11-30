@@ -5,13 +5,19 @@ import Foundation
 /// those are resolved for local display, never meant to cross the wire.
 func toWireBufferedFact(_ fact: BufferedFact) -> WireBufferedFact {
   switch fact {
-  case .lifecycleState(let state, let first, let last, let count, _):
+  case .targetVersion(let version, let first, let last, let count, _, let channel):
     return WireBufferedFact(
+      targetVersion: version, channel: channel,
+      kind: "targetVersion", firstObservedAt: first, lastObservedAt: last, occurrenceCount: count)
+  case .lifecycleState(let state, let first, let last, let count, _, _, _):
+    return WireBufferedFact(
+      targetVersion: fact.targetVersionContext, channel: fact.channelContext,
       kind: "lifecycleState", firstObservedAt: first, lastObservedAt: last, occurrenceCount: count,
       state: state, phase: nil, failureMode: nil, platformCode: nil)
-  case .updateError(let failure, let first, let last, let count, _):
+  case .updateError(let failure, let first, let last, let count, _, _, _):
     return WireBufferedFact(
-      kind: "updateError", firstObservedAt: first, lastObservedAt: last, occurrenceCount: count,
+      targetVersion: fact.targetVersionContext, channel: fact.channelContext, kind: "updateError",
+      firstObservedAt: first, lastObservedAt: last, occurrenceCount: count,
       state: nil, phase: failure.phase, failureMode: failure.failureMode,
       platformCode: failure.platformCode)
   }
@@ -54,6 +60,6 @@ func sendCheckIn(_ params: CheckInParams) async -> CheckInResponse? {
   return await postProtocolRequest(
     PostProtocolRequestParams(
       baseURL: params.connection.baseURL, path: "check-in",
-      credential: params.connection.credential, body: body,
+      projectToken: params.connection.projectToken, body: body,
       label: "check-in", log: params.log, session: params.session))
 }

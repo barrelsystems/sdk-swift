@@ -5,7 +5,7 @@ private let requestTimeout: TimeInterval = 10
 struct PostProtocolRequestParams<Body: Encodable> {
   var baseURL: String
   var path: String
-  var credential: String
+  var projectToken: String
   var body: Body
   var label: String
   var log: (@Sendable (String) -> Void)?
@@ -21,7 +21,7 @@ func postProtocolRequest<Body: Encodable>(_ params: PostProtocolRequestParams<Bo
   guard let url = URL(string: "\(params.baseURL)/\(params.path)") else { return nil }
   var request = URLRequest(url: url, timeoutInterval: requestTimeout)
   request.httpMethod = "POST"
-  request.setValue("Bearer \(params.credential)", forHTTPHeaderField: "authorization")
+  request.setValue("Bearer \(params.projectToken)", forHTTPHeaderField: "authorization")
   request.setValue("application/json", forHTTPHeaderField: "content-type")
 
   do {

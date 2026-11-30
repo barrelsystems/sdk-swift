@@ -43,7 +43,7 @@ private func mockSession() -> URLSession {
   updates.hostControl = HostControl(
     params: HostControlParams(
       connection: BackendConnection(
-        baseURL: "https://example.com", credential: "cred", installationId: "install-1"),
+        baseURL: "https://example.com", projectToken: "cred", installationId: "install-1"),
       getTrustedKeyPEM: trustedKeyPEM, adapter: adapter, recordVersionExpectation: { _ in },
       clearVersionExpectation: {}, completeDeferredTermination: {}, syncApplyingState: {},
       session: session))
@@ -220,7 +220,7 @@ private actor AuthorizationGate {
     updates.hostControl = HostControl(
       params: HostControlParams(
         connection: BackendConnection(
-          baseURL: "https://example.com", credential: "cred", installationId: "id"),
+          baseURL: "https://example.com", projectToken: "cred", installationId: "id"),
         getTrustedKeyPEM: {
           testPublicKeyPEM(fromRawEd25519PublicKey: key.publicKey.rawRepresentation)
         }, adapter: adapter,

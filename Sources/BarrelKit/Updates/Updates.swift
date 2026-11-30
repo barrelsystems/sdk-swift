@@ -145,8 +145,8 @@ public final class Updates {
       return
     }
 
-    if config.credential.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-      throw BarrelConfigError("Barrel: init() requires a non-empty `credential`.")
+    if config.projectToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+      throw BarrelConfigError("Barrel: init() requires a non-empty `projectToken`.")
     }
     if let interval = config.updates.checkInInterval, !interval.isFinite {
       throw BarrelConfigError("Barrel: `checkInInterval` must be finite.")
@@ -180,7 +180,8 @@ public final class Updates {
 
     initialization = Task { [self] in
       let installationId = await installationIdStore.getOrCreate(filePath: installationIdPath)
-      await bufferedFactsStore.configure(filePath: bufferedFactsPath)
+      await bufferedFactsStore.configure(
+        filePath: bufferedFactsPath, channel: config.updates.channel)
       _ = await trustedKeyStore.getOrCreate(
         filePath: trustedKeyPath, builtInKeyPEM: publicEd25519KeyPEM)
       await checkVersionExpectation(filePath: versionExpectationPath)
@@ -191,7 +192,7 @@ public final class Updates {
       }
 
       let connection = BackendConnection(
-        baseURL: baseURL, credential: config.credential, installationId: installationId)
+        baseURL: baseURL, projectToken: config.projectToken, installationId: installationId)
 
       adapter = newAdapter
       publishStatus()
@@ -293,7 +294,7 @@ public final class Updates {
       let (failure, _) = buildFailureState(
         platform: "version-check", failureMode: .applyNotConfirmed, phase: .install,
         platformCode: "expected \(expectedVersion), running \(runningVersion)")
-      await bufferedFactsStore.recordUpdateError(failure)
+      await bufferedFactsStore.recordExpectedVersionError(failure, expectedVersion: expectedVersion)
     }
     await versionExpectationStore.clear(filePath: filePath)
   }

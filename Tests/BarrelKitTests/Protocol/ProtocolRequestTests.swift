@@ -46,7 +46,7 @@ private struct Body: Encodable { var value: String }
 @Suite(.serialized) struct ProtocolRequestTests {
   @Test(arguments: [nil, "Beta / Custom"] as [String?])
   func sendsTheHostChannelOnCheckIn(channel: String?) async {
-    var config = InitConfig(credential: "cred")
+    var config = InitConfig(projectToken: "cred")
     if let channel { config.updates.channel = channel }
 
     MockURLProtocol.handler = { request in
@@ -83,7 +83,7 @@ private struct Body: Encodable { var value: String }
     let response = await sendCheckIn(
       CheckInParams(
         connection: BackendConnection(
-          baseURL: "https://example.com", credential: "cred", installationId: "install"),
+          baseURL: "https://example.com", projectToken: "cred", installationId: "install"),
         sdkVersion: "1.0.0", channel: config.updates.channel, attributes: [:],
         lifecycleState: .idle, bufferedFacts: [], checkInIntervalMs: 30 * 60 * 1000, log: nil,
         session: mockSession()))
@@ -126,7 +126,7 @@ private struct Body: Encodable { var value: String }
     let response = await sendCheckIn(
       CheckInParams(
         connection: BackendConnection(
-          baseURL: "https://example.com", credential: "cred", installationId: "install"),
+          baseURL: "https://example.com", projectToken: "cred", installationId: "install"),
         sdkVersion: "1.0.0", channel: "stable", attributes: [:],
         lifecycleState: .idle, bufferedFacts: [], checkInIntervalMs: 42 * 60 * 1000, log: nil,
         session: mockSession()))
@@ -143,7 +143,7 @@ private struct Body: Encodable { var value: String }
 
     let response = await postProtocolRequest(
       PostProtocolRequestParams(
-        baseURL: "https://example.com", path: "check-in", credential: "cred",
+        baseURL: "https://example.com", path: "check-in", projectToken: "cred",
         body: Body(value: "x"),
         label: "check-in", log: nil, session: mockSession()))
 
@@ -157,7 +157,7 @@ private struct Body: Encodable { var value: String }
 
     let response = await postProtocolRequest(
       PostProtocolRequestParams(
-        baseURL: "https://example.com", path: "check-in", credential: "cred",
+        baseURL: "https://example.com", path: "check-in", projectToken: "cred",
         body: Body(value: "x"),
         label: "check-in", log: nil, session: mockSession()))
 
@@ -173,7 +173,7 @@ private struct Body: Encodable { var value: String }
 
     let response = await postProtocolRequest(
       PostProtocolRequestParams(
-        baseURL: "https://example.com", path: "check-in", credential: "cred",
+        baseURL: "https://example.com", path: "check-in", projectToken: "cred",
         body: Body(value: "x"),
         label: "check-in", log: nil, session: mockSession()))
 
@@ -185,7 +185,7 @@ private struct Body: Encodable { var value: String }
 
     let response = await postProtocolRequest(
       PostProtocolRequestParams(
-        baseURL: "https://example.com", path: "check-in", credential: "cred",
+        baseURL: "https://example.com", path: "check-in", projectToken: "cred",
         body: Body(value: "x"),
         label: "check-in", log: nil, session: mockSession()))
 

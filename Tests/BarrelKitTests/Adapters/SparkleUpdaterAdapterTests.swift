@@ -33,7 +33,7 @@ import Testing
     }
 
     #expect(facts.count == 1)
-    guard case .lifecycleState(let state, _, _, let occurrenceCount, _) = facts.first else {
+    guard case .lifecycleState(let state, _, _, let occurrenceCount, _, _, _) = facts.first else {
       Issue.record("expected an .lifecycleState fact, got \(String(describing: facts.first))")
       return
     }
