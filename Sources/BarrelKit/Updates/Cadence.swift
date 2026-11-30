@@ -144,6 +144,7 @@ actor CadenceTicker {
   private var bindings: CadenceBindings?
   private var stopped = false
   private var debounceWindow = DebounceWindow()
+  private var lastTargetFact: BufferedFact?
 
   func attach(bindings: CadenceBindings) async {
     if stopped { await bindings.stop() } else { self.bindings = bindings }
@@ -208,6 +209,18 @@ actor CadenceTicker {
   func stateChanged() async {
     if stopped { return }
 
+    let targetFact = await params.getBufferedFacts().last {
+      if case .targetVersion = $0 { return true }
+      return false
+    }
+    if let targetFact, targetFact != lastTargetFact {
+      lastTargetFact = targetFact
+      if debounceWindow.isActive {
+        await syncNow()
+        return
+      }
+    }
+
     let needsLeadingSync = !debounceWindow.isActive
     if needsLeadingSync {
       debounceWindow.isActive = true
@@ -252,10 +265,20 @@ actor CadenceTicker {
       if stopped { return }
     }
 
-    // A heartbeat may already include this transition before releasing us.
-    if let revision, let lastAttemptedRevision, revision <= lastAttemptedRevision { return }
     inFlight = true
     defer { finishCheckIn() }
+
+    // A heartbeat may already include this transition before releasing us.
+    let hasUnsentTarget = await params.getBufferedFacts().contains {
+      if case .targetVersion = $0 { return true }
+      return false
+    }
+    if stopped { return }
+
+    if !hasUnsentTarget, let revision, let lastAttemptedRevision, revision <= lastAttemptedRevision
+    {
+      return
+    }
     await performCheckIn()
   }
 

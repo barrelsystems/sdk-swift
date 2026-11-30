@@ -141,7 +141,7 @@ import Testing
       let facts = await store.snapshot()
       if facts.count >= 2 {
         let counts = facts.compactMap { fact -> Int? in
-          guard case .updateError(_, _, _, let count, _) = fact else { return nil }
+          guard case .updateError(_, _, _, let count, _, _, _) = fact else { return nil }
           return count
         }
         #expect(counts == [1])

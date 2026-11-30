@@ -52,7 +52,7 @@ final class AdapterInstance {
     do {
       try runtime.initialize(
         InitConfig(
-          credential: "test-service",
+          projectToken: "test-service",
           baseURL: request.checkInBaseUrl,
           debug: request.debug ?? false,
           updates: Updates.Config(

@@ -10,15 +10,19 @@ private let terminalUpdateStates: Set<String> = [
 enum BufferedFact: Sendable, Equatable {
   case lifecycleState(
     state: Updates.State, firstObservedAt: String, lastObservedAt: String, occurrenceCount: Int,
-    observationID: UUID = UUID())
+    observationID: UUID = UUID(), targetVersion: String? = nil, channel: String? = nil)
   case updateError(
     failure: Updates.Failure, firstObservedAt: String, lastObservedAt: String, occurrenceCount: Int,
-    observationID: UUID = UUID())
+    observationID: UUID = UUID(), targetVersion: String? = nil, channel: String? = nil)
+  case targetVersion(
+    version: String, firstObservedAt: String, lastObservedAt: String,
+    occurrenceCount: Int, observationID: UUID = UUID(), channel: String)
 }
 
 extension BufferedFact: Codable {
   private enum CodingKeys: String, CodingKey {
-    case kind, state, failure, firstObservedAt, lastObservedAt, occurrenceCount
+    case kind, state, failure, firstObservedAt, lastObservedAt, occurrenceCount, targetVersion,
+      channel
   }
 
   // `Updates.Failure.title` is a display string resolved from a static
@@ -34,12 +38,20 @@ extension BufferedFact: Codable {
     let firstObservedAt = try container.decode(String.self, forKey: .firstObservedAt)
     let lastObservedAt = try container.decode(String.self, forKey: .lastObservedAt)
     let occurrenceCount = try container.decode(Int.self, forKey: .occurrenceCount)
+    let targetVersion = try container.decodeIfPresent(String.self, forKey: .targetVersion)
+    let channel = try container.decodeIfPresent(String.self, forKey: .channel)
     switch kind {
+    case "targetVersion":
+      self = .targetVersion(
+        version: try container.decode(String.self, forKey: .targetVersion),
+        firstObservedAt: firstObservedAt, lastObservedAt: lastObservedAt,
+        occurrenceCount: occurrenceCount,
+        channel: try container.decode(String.self, forKey: .channel))
     case "lifecycleState":
       self = .lifecycleState(
         state: try container.decode(Updates.State.self, forKey: .state),
         firstObservedAt: firstObservedAt, lastObservedAt: lastObservedAt,
-        occurrenceCount: occurrenceCount)
+        occurrenceCount: occurrenceCount, targetVersion: targetVersion, channel: channel)
     case "updateError":
       let failureContainer = try container.nestedContainer(
         keyedBy: FailureCodingKeys.self, forKey: .failure)
@@ -53,7 +65,7 @@ extension BufferedFact: Codable {
       self = .updateError(
         failure: failure,
         firstObservedAt: firstObservedAt, lastObservedAt: lastObservedAt,
-        occurrenceCount: occurrenceCount)
+        occurrenceCount: occurrenceCount, targetVersion: targetVersion, channel: channel)
     default:
       throw DecodingError.dataCorruptedError(
         forKey: .kind, in: container, debugDescription: "Unknown BufferedFact kind \(kind)")
@@ -62,14 +74,21 @@ extension BufferedFact: Codable {
 
   func encode(to encoder: Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encodeIfPresent(targetVersionContext, forKey: .targetVersion)
+    try container.encodeIfPresent(channelContext, forKey: .channel)
     switch self {
-    case .lifecycleState(let state, let first, let last, let count, _):
+    case .targetVersion(_, let first, let last, let count, _, _):
+      try container.encode("targetVersion", forKey: .kind)
+      try container.encode(first, forKey: .firstObservedAt)
+      try container.encode(last, forKey: .lastObservedAt)
+      try container.encode(count, forKey: .occurrenceCount)
+    case .lifecycleState(let state, let first, let last, let count, _, _, _):
       try container.encode("lifecycleState", forKey: .kind)
       try container.encode(state, forKey: .state)
       try container.encode(first, forKey: .firstObservedAt)
       try container.encode(last, forKey: .lastObservedAt)
       try container.encode(count, forKey: .occurrenceCount)
-    case .updateError(let failure, let first, let last, let count, _):
+    case .updateError(let failure, let first, let last, let count, _, _, _):
       try container.encode("updateError", forKey: .kind)
       var failureContainer = container.nestedContainer(
         keyedBy: FailureCodingKeys.self, forKey: .failure)
@@ -85,17 +104,39 @@ extension BufferedFact: Codable {
 
   var firstObservedAt: String {
     switch self {
-    case .lifecycleState(_, let v, _, _, _), .updateError(_, let v, _, _, _): return v
+    case .targetVersion(_, let v, _, _, _, _): return v
+    case .lifecycleState(_, let v, _, _, _, _, _), .updateError(_, let v, _, _, _, _, _): return v
     }
   }
   var lastObservedAt: String {
     switch self {
-    case .lifecycleState(_, _, let v, _, _), .updateError(_, _, let v, _, _): return v
+    case .targetVersion(_, _, let v, _, _, _): return v
+    case .lifecycleState(_, _, let v, _, _, _, _), .updateError(_, _, let v, _, _, _, _): return v
     }
   }
   var occurrenceCount: Int {
     switch self {
-    case .lifecycleState(_, _, _, let v, _), .updateError(_, _, _, let v, _): return v
+    case .targetVersion(_, _, _, let v, _, _): return v
+    case .lifecycleState(_, _, _, let v, _, _, _), .updateError(_, _, _, let v, _, _, _): return v
+    }
+  }
+}
+
+extension BufferedFact {
+  var targetVersionContext: String? {
+    switch self {
+    case .lifecycleState(_, _, _, _, _, let version, _),
+      .updateError(_, _, _, _, _, let version, _):
+      return version
+    case .targetVersion(let version, _, _, _, _, _): return version
+    }
+  }
+  var channelContext: String? {
+    switch self {
+    case .lifecycleState(_, _, _, _, _, _, let channel),
+      .updateError(_, _, _, _, _, _, let channel):
+      return channel
+    case .targetVersion(_, _, _, _, _, let channel): return channel
     }
   }
 }
@@ -106,16 +147,20 @@ private struct Classification {
 }
 
 private func classify(_ fact: BufferedFact) -> Classification {
+  let context =
+    "\(String(describing: fact.channelContext)):\(String(describing: fact.targetVersionContext))"
   switch fact {
-  case .updateError(let failure, _, _, _, _):
+  case .targetVersion: return Classification(discriminant: "targetVersion:\(context)", priority: 1)
+  case .updateError(let failure, _, _, _, _, _, _):
     return Classification(
       discriminant:
-        "updateError:\(failure.phase.rawValue):\(failure.failureMode.rawValue):\(failure.platform):\(failure.platformCode)",
+        "\(context):updateError:\(failure.phase.rawValue):\(failure.failureMode.rawValue):\(failure.platform):\(failure.platformCode)",
       priority: 1)
-  case .lifecycleState(let state, _, _, _, _):
+  case .lifecycleState(let state, _, _, _, _, _, _):
     if case .failed(let category, let code, let platformCode) = state {
       return Classification(
-        discriminant: "lifecycleState:failed:\(category.rawValue):\(code.rawValue):\(platformCode)",
+        discriminant:
+          "\(context):lifecycleState:failed:\(category.rawValue):\(code.rawValue):\(platformCode)",
         priority: 1)
     }
 
@@ -131,7 +176,8 @@ private func classify(_ fact: BufferedFact) -> Classification {
     }
 
     return Classification(
-      discriminant: discriminant, priority: terminalUpdateStates.contains(typeKey) ? 1 : 0)
+      discriminant: "\(context):\(discriminant)",
+      priority: terminalUpdateStates.contains(typeKey) ? 1 : 0)
   }
 }
 
@@ -154,6 +200,8 @@ private func lifecycleStateTypeKey(_ state: Updates.State) -> String {
 actor BufferedFactsStore {
   private var buffer: [BufferedFact] = []
   private var filePath: String?
+  private var channel = "stable"
+  private var targetVersion: String?
   private let now: @Sendable () -> String
 
   init(now: @escaping @Sendable () -> String = { ISO8601DateFormatter().string(from: Date()) }) {
@@ -168,8 +216,9 @@ actor BufferedFactsStore {
   }
 
   /// Hydrates the in-memory buffer from disk. Call once at startup, before any fact is recorded.
-  func configure(filePath: String) {
+  func configure(filePath: String, channel: String = "stable") {
     self.filePath = filePath
+    self.channel = channel
     guard let data = try? Data(contentsOf: URL(fileURLWithPath: filePath)),
       let parsed = try? JSONDecoder().decode([String: [BufferedFact]].self, from: data)
     else { return }
@@ -187,16 +236,47 @@ actor BufferedFactsStore {
     await persistBuffer()
   }
 
+  func recordTargetVersion(_ version: String) async {
+    guard targetVersion != version else { return }
+
+    targetVersion = version
+    let now = now()
+    await upsert(
+      .targetVersion(
+        version: version, firstObservedAt: now, lastObservedAt: now,
+        occurrenceCount: 1, channel: channel))
+  }
+
   func recordUpdateState(_ state: Updates.State) async {
     let now = now()
     await upsert(
-      .lifecycleState(state: state, firstObservedAt: now, lastObservedAt: now, occurrenceCount: 1))
+      .lifecycleState(
+        state: state, firstObservedAt: now, lastObservedAt: now, occurrenceCount: 1,
+        targetVersion: targetVersion, channel: targetVersion == nil ? nil : channel))
+    switch state {
+    case .idle, .failed, .updateCancelled: self.targetVersion = nil
+    default: break
+    }
   }
 
   func recordUpdateError(_ failure: Updates.Failure) async {
+    await appendUpdateError(
+      failure, targetVersion: targetVersion, channel: targetVersion == nil ? nil : channel)
+  }
+
+  // Restart markers retain the attempted version, not its previous channel.
+  func recordExpectedVersionError(_ failure: Updates.Failure, expectedVersion: String) async {
+    await appendUpdateError(failure, targetVersion: expectedVersion, channel: nil)
+  }
+
+  private func appendUpdateError(
+    _ failure: Updates.Failure, targetVersion: String?, channel: String?
+  ) async {
     let now = now()
     await upsert(
-      .updateError(failure: failure, firstObservedAt: now, lastObservedAt: now, occurrenceCount: 1))
+      .updateError(
+        failure: failure, firstObservedAt: now, lastObservedAt: now, occurrenceCount: 1,
+        targetVersion: targetVersion, channel: channel))
   }
 
   private func upsert(_ candidate: BufferedFact) async {
@@ -226,14 +306,20 @@ actor BufferedFactsStore {
     _ fact: BufferedFact, firstObservedAt: String, occurrenceCount: Int
   ) -> BufferedFact {
     switch fact {
-    case .lifecycleState(let state, _, let last, _, _):
+    case .targetVersion(let version, _, let last, _, _, let channel):
+      return .targetVersion(
+        version: version, firstObservedAt: firstObservedAt, lastObservedAt: last,
+        occurrenceCount: occurrenceCount, channel: channel)
+    case .lifecycleState(let state, _, let last, _, _, _, _):
       return .lifecycleState(
         state: state, firstObservedAt: firstObservedAt, lastObservedAt: last,
-        occurrenceCount: occurrenceCount)
-    case .updateError(let failure, _, let last, _, _):
+        occurrenceCount: occurrenceCount, targetVersion: fact.targetVersionContext,
+        channel: fact.channelContext)
+    case .updateError(let failure, _, let last, _, _, _, _):
       return .updateError(
         failure: failure, firstObservedAt: firstObservedAt, lastObservedAt: last,
-        occurrenceCount: occurrenceCount)
+        occurrenceCount: occurrenceCount, targetVersion: fact.targetVersionContext,
+        channel: fact.channelContext)
     }
   }
 

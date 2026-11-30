@@ -9,15 +9,16 @@ let protocolVersion = 1
 /// of these together, never a subset.
 struct BackendConnection: Sendable {
   var baseURL: String
-  var credential: String
+  var projectToken: String
   var installationId: String
 }
 
 /// The wire shape the backend's schema actually expects -- flatter than the
 /// internally persisted `BufferedFact` (see `toWireBufferedFact`).
 struct WireBufferedFact: Encodable, Sendable {
-  /// Either `"lifecycleState"` or `"updateError"`, naming which of the
-  /// optional fields below are populated.
+  var targetVersion: String? = nil
+  var channel: String? = nil
+  /// Selects target discovery, lifecycle state or update error fields.
   var kind: String
   var firstObservedAt: String
   var lastObservedAt: String

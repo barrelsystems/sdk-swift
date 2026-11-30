@@ -5,11 +5,11 @@ import Testing
 
 @Suite struct CadenceTests {
   @Test(arguments: ["", "  "])
-  @MainActor func rejectsBlankCredentialsSynchronously(credential: String) {
+  @MainActor func rejectsBlankProjectTokensSynchronously(projectToken: String) {
     let runtime = BarrelKit(environment: RuntimeEnvironment())
 
     #expect(throws: BarrelConfigError.self) {
-      try runtime.initialize(InitConfig(credential: credential))
+      try runtime.initialize(InitConfig(projectToken: projectToken))
     }
     #expect(runtime.updates.adapter == nil)
   }
@@ -21,7 +21,7 @@ import Testing
     #expect(throws: BarrelConfigError.self) {
       try runtime.initialize(
         InitConfig(
-          credential: "cred",
+          projectToken: "cred",
           updates: Updates.Config(checkInInterval: interval)))
     }
   }
@@ -75,7 +75,7 @@ import Testing
 
   @Test @MainActor func initializeThrowsSynchronouslyWhenHoldCacheMaxAgeExceedsSevenDays() {
     let config = InitConfig(
-      credential: "cred",
+      projectToken: "cred",
       updates: Updates.Config(holdCacheMaxAge: 8 * 24 * 60 * 60))
     #expect(throws: BarrelConfigError.self) {
       try BarrelKit.shared.initialize(config)
@@ -139,7 +139,7 @@ private struct TestCadenceOptions {
 private func testCadenceParams(_ options: TestCadenceOptions) -> CadenceParams {
   CadenceParams(
     connection: BackendConnection(
-      baseURL: "https://example.com", credential: "cred", installationId: "install-1"),
+      baseURL: "https://example.com", projectToken: "cred", installationId: "install-1"),
     checkInInterval: options.checkInInterval, sdkVersion: "0.1.0", channel: "stable",
     attributes: [:],
     retryInstallationPersistence: {},
@@ -181,6 +181,45 @@ private func testCadenceParams(_ options: TestCadenceOptions) -> CadenceParams {
 }
 
 @Suite(.serialized) struct CadenceStateSyncDebounceTests {
+  @Test func snapshotSuspensionReservesTheOrdinarySendAndRespectsStop() async {
+    for stopWhileBlocked in [false, true] {
+      CountingCheckInProtocol.requestCount = 0
+      let gate = SnapshotGate()
+      var params = testCadenceParams(TestCadenceOptions(session: countingSession()))
+      params.getBufferedFacts = { await gate.snapshot() }
+      let ticker = CadenceTicker(params: params)
+      let transition = Task { await ticker.stateChanged() }
+      await gate.waitUntilBlocked()
+
+      await ticker.tick()
+      #expect(CountingCheckInProtocol.requestCount == 0)
+
+      if stopWhileBlocked { await ticker.stop() }
+      await gate.release()
+      await transition.value
+
+      #expect(CountingCheckInProtocol.requestCount == (stopWhileBlocked ? 0 : 1))
+      await ticker.stop()
+    }
+  }
+
+  @Test func targetDiscoveryBypassesTheProgressWindow() async {
+    CountingCheckInProtocol.requestCount = 0
+    let facts = BufferedFactsStore()
+    var params = testCadenceParams(
+      TestCadenceOptions(debounceSeconds: 5, session: countingSession()))
+    params.getBufferedFacts = { await facts.snapshot() }
+    let ticker = CadenceTicker(params: params)
+    await ticker.stateChanged()
+    #expect(CountingCheckInProtocol.requestCount == 1)
+    await facts.recordTargetVersion("2.0.0")
+    await ticker.stateChanged()
+    #expect(CountingCheckInProtocol.requestCount == 2)
+    await ticker.stateChanged()
+    #expect(CountingCheckInProtocol.requestCount == 2)
+    await ticker.stop()
+  }
+
   @Test func applyingBypassesAnOpenDebounceWindow() async {
     CountingCheckInProtocol.requestCount = 0
     let ticker = CadenceTicker(
@@ -237,5 +276,33 @@ private func testCadenceParams(_ options: TestCadenceOptions) -> CadenceParams {
     try? await Task.sleep(nanoseconds: 200_000_000)
 
     #expect(CountingCheckInProtocol.requestCount == 2)
+  }
+}
+
+private actor SnapshotGate {
+  private var reads = 0
+  private var blocked: CheckedContinuation<Void, Never>?
+  private var observer: CheckedContinuation<Void, Never>?
+
+  func snapshot() async -> [BufferedFact] {
+    reads += 1
+    if reads == 2 {
+      await withCheckedContinuation { continuation in
+        blocked = continuation
+        observer?.resume()
+        observer = nil
+      }
+    }
+    return []
+  }
+
+  func waitUntilBlocked() async {
+    if blocked != nil { return }
+    await withCheckedContinuation { observer = $0 }
+  }
+
+  func release() {
+    blocked?.resume()
+    blocked = nil
   }
 }

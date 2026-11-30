@@ -48,6 +48,7 @@ final class SparkleUpdaterAdapter: NSObject {
   }
 
   private func setState(_ newState: Updates.State) {
+    let knownTarget = targetVersion
     // Every cycle-ending state leaves no update still pending apply, so
     // a stale target version can never carry into an unrelated later one.
     switch newState {
@@ -62,8 +63,11 @@ final class SparkleUpdaterAdapter: NSObject {
     } else {
       reportableState = newState
       reportableRevision += 1
-      Task { await bufferedFactsStore.recordUpdateState(newState) }
-      for listener in onReportableStateChangeListeners { listener(newState) }
+      Task {
+        if let knownTarget { await bufferedFactsStore.recordTargetVersion(knownTarget) }
+        await bufferedFactsStore.recordUpdateState(newState)
+        for listener in onReportableStateChangeListeners { listener(newState) }
+      }
     }
     for listener in onStateChangeListeners { listener(newState) }
   }
@@ -142,7 +146,9 @@ final class SparkleUpdaterAdapter: NSObject {
     guard lastError == nil else { return }
     let mostRecent = await bufferedFactsStore.snapshot().compactMap {
       fact -> (Updates.Failure, String)? in
-      guard case .updateError(let failure, _, let lastObservedAt, _, _) = fact else { return nil }
+      guard case .updateError(let failure, _, let lastObservedAt, _, _, _, _) = fact else {
+        return nil
+      }
       return (failure, lastObservedAt)
     }.max { $0.1 < $1.1 }?.0
     guard let mostRecent else { return }
@@ -325,7 +331,11 @@ extension SparkleUpdaterAdapter {
     let (failure, failedState) = buildFailureState(
       platform: "sparkle", failureMode: failureMode, phase: phase, platformCode: platformCode)
     lastError = failure
-    Task { await bufferedFactsStore.recordUpdateError(failure) }
+    let knownTarget = targetVersion
+    Task {
+      if let knownTarget { await bufferedFactsStore.recordTargetVersion(knownTarget) }
+      await bufferedFactsStore.recordUpdateError(failure)
+    }
     setState(failedState)
     for listener in onUpdateErrorListeners { listener(failure) }
   }

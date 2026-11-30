@@ -1,5 +1,8 @@
 # Barrel for Swift
 
+[![CI](https://github.com/barrelsystems/sdk-swift/actions/workflows/ci.yml/badge.svg)](https://github.com/barrelsystems/sdk-swift/actions/workflows/ci.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+
 Release reporting and update eligibility for macOS applications using Sparkle. Requires macOS 13 or later and Swift 6.
 
 ## Install
@@ -19,7 +22,7 @@ your application's `Info.plist`.
 import BarrelKit
 
 try BarrelKit.shared.initialize(
-  InitConfig(credential: "your-project-sdk-credential", updates: Updates.Config(autoDownload: false))
+  InitConfig(projectToken: "your-project-token", updates: Updates.Config(autoDownload: false))
 )
 let subscription = BarrelKit.shared.updates.subscribe { status in /* render status */ }
 
@@ -45,7 +48,7 @@ the main-actor utility owns the lifecycle and validates every requested action.
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
-| `credential` | Required | Project SDK credential. |
+| `projectToken` | Required | Non-secret identifier for this Barrel project; safe to embed in a shipped app. |
 | `baseURL` | Barrel endpoint | Reporting endpoint override for development. |
 | `debug` | `false` | Diagnostic logging. |
 | `updates` | Defaults below | Update-specific configuration. |

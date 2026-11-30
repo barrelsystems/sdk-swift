@@ -28,7 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     do {
       try BarrelKit.shared.initialize(
         InitConfig(
-          credential: environment["BARREL_CREDENTIAL"] ?? "example-placeholder-credential",
+          projectToken: environment["BARREL_PROJECT_TOKEN"] ?? "example-placeholder-project-token",
           baseURL: environment["BARREL_BASE_URL"],
           debug: true,
           updates: Updates.Config(

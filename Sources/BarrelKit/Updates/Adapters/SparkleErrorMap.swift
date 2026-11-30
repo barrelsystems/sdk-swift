@@ -104,9 +104,7 @@ func sparkleErrorCaseName(_ code: OSStatus) -> String {
   sparkleErrorNamesByCode[code] ?? "SUUnknownError(\(code))"
 }
 
-/// Exposes `sparkleErrorNamesByCode`'s size and keys for the
-/// exhaustiveness-drift tests -- the dictionary itself stays `private` so it
-/// keeps exactly its two production readers above.
+/// Allows drift tests to inspect native error-code coverage without exposing the backing dictionary.
 func knownSparkleErrorCaseCount() -> Int {
   sparkleErrorNamesByCode.count
 }

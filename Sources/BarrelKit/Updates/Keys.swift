@@ -1,6 +1,5 @@
-/// Ed25519 public verification key, embedded at build time -- public by
-/// design, only its private half is secret. Matches `defaultBaseURL`
-/// below specifically; a dev/test stage signs with a different keypair.
+/// Public verification key for the default ingestion endpoint.
+/// A custom endpoint must use matching signing material.
 let publicEd25519KeyPEM = """
   -----BEGIN PUBLIC KEY-----
   MCowBQYDK2VwAyEAoQf7qhQlr7W9x6EvTwriO/EluLP1IWbn77nFRkxXKZ4=

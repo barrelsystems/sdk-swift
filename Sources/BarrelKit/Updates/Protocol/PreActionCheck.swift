@@ -29,7 +29,7 @@ func checkPreAction(_ params: PreActionCheckParams) async -> Updates.Eligibility
     let parsed = await postProtocolRequest(
       PostProtocolRequestParams(
         baseURL: params.connection.baseURL, path: "pre-action-check",
-        credential: params.connection.credential,
+        projectToken: params.connection.projectToken,
         body: body, label: "pre-action-check", log: params.log, session: params.session))
   else { return nil }
 

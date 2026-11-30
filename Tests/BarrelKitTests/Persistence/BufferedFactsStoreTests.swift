@@ -4,11 +4,66 @@ import Testing
 @testable import BarrelKit
 
 @Suite struct BufferedFactsStoreTests {
+  @Test func restartFailureRetainsExpectedVersionWithoutInventingItsChannel() async {
+    let store = BufferedFactsStore()
+    let failure = Updates.Failure(
+      phase: .install, failureMode: .applyNotConfirmed,
+      title: "Update not confirmed", platform: "version-check", platformCode: "mismatch")
+    await store.recordExpectedVersionError(failure, expectedVersion: "2.0.0")
+    let facts = await store.snapshot()
+
+    #expect(facts.count == 1)
+    #expect(facts.first?.targetVersionContext == "2.0.0")
+    #expect(facts.first?.channelContext == nil)
+  }
+
+  @Test func targetFactsSurviveEncodingAndKeepHistoricalContext() async throws {
+    let store = BufferedFactsStore()
+    await store.recordTargetVersion("2.0.0")
+    await store.recordTargetVersion("2.0.0")
+    await store.recordUpdateState(.downloaded)
+    await store.recordTargetVersion("2.0.1")
+    await store.recordUpdateState(.downloaded)
+    let facts = await store.snapshot()
+
+    #expect(facts.count == 4)
+    #expect(facts[1].targetVersionContext == "2.0.0")
+    #expect(facts[3].targetVersionContext == "2.0.1")
+    let decoded = try JSONDecoder().decode([BufferedFact].self, from: JSONEncoder().encode(facts))
+
+    #expect(decoded.map(\.targetVersionContext) == facts.map(\.targetVersionContext))
+    let wire = try JSONEncoder().encode(toWireBufferedFact(facts[0]))
+    let object = try #require(JSONSerialization.jsonObject(with: wire) as? [String: Any])
+    #expect(object["kind"] as? String == "targetVersion")
+    #expect(object["targetVersion"] as? String == "2.0.0")
+    #expect(object["channel"] as? String == "stable")
+    await store.clear(sent: Array(facts.prefix(2)))
+    #expect(await store.snapshot().count == 2)
+  }
+
+  // The test-service harness calls `recordUpdateState`/`recordUpdateError` with
+  // no `targetVersion` argument at all -- this must still carry context.
+  @Test func stateAndErrorRecordedWithNoExplicitArgumentStillCarryTheKnownTarget() async {
+    let store = BufferedFactsStore()
+    await store.recordTargetVersion("3.0.0")
+    await store.recordUpdateState(.downloaded)
+    await store.recordUpdateError(
+      Updates.Failure(
+        phase: .install, failureMode: .applyNotConfirmed,
+        title: "Update not confirmed", platform: "sparkle", platformCode: "test-code"))
+    let facts = await store.snapshot()
+
+    #expect(facts.count == 3)
+    #expect(facts[1].targetVersionContext == "3.0.0")
+    #expect(facts[2].targetVersionContext == "3.0.0")
+  }
+
   @Test func mergesARepeatedUpdateStateInsteadOfAppending() async {
     let store = BufferedFactsStore()
     await store.recordUpdateState(.checking)
     await store.recordUpdateState(.checking)
     let snapshot = await store.snapshot()
+
     #expect(snapshot.count == 1)
     #expect(snapshot[0].occurrenceCount == 2)
   }
@@ -18,6 +73,7 @@ import Testing
     await store.recordUpdateState(.checking)
     await store.recordUpdateState(.available(releaseNotes: nil))
     let snapshot = await store.snapshot()
+
     #expect(snapshot.count == 2)
   }
 
@@ -78,13 +134,14 @@ import Testing
     }
     #expect(await store.snapshot().count == 32)
 
-    // An incoming intermediate ("checking") fact must be dropped, not evict a terminal one.
+    // Checking is local activity and must never enter the reportable buffer.
     await store.recordUpdateState(.checking)
     let snapshot = await store.snapshot()
+
     #expect(snapshot.count == 32)
     #expect(
       !snapshot.contains {
-        if case .lifecycleState(.checking, _, _, _, _) = $0 { return true }
+        if case .lifecycleState(.checking, _, _, _, _, _, _) = $0 { return true }
         return false
       })
   }
@@ -103,10 +160,11 @@ import Testing
 
     await store.recordUpdateState(.checking)
     let snapshot = await store.snapshot()
+
     #expect(snapshot.count == 32)
     #expect(
       snapshot.contains {
-        if case .lifecycleState(.applying, _, _, _, _) = $0 { return true }
+        if case .lifecycleState(.applying, _, _, _, _, _, _) = $0 { return true }
         return false
       })
   }
@@ -135,7 +193,7 @@ import Testing
     let reloaded = BufferedFactsStore()
     await reloaded.configure(filePath: path)
     let snapshot = await reloaded.snapshot()
-    guard case .updateError(let reloadedFailure, _, _, _, _) = snapshot.first else {
+    guard case .updateError(let reloadedFailure, _, _, _, _, _, _) = snapshot.first else {
       Issue.record("expected a reloaded updateError fact")
       return
     }
@@ -153,15 +211,18 @@ import Testing
 
     await store.recordUpdateState(.available(releaseNotes: nil))
     let snapshot = await store.snapshot()
+
     #expect(snapshot.count == 32)
     #expect(
       !snapshot.contains {
-        if case .lifecycleState(.checking, _, _, _, _) = $0 { return true }
+        if case .lifecycleState(.checking, _, _, _, _, _, _) = $0 { return true }
         return false
       })
     #expect(
       snapshot.contains {
-        if case .lifecycleState(.available(releaseNotes: nil), _, _, _, _) = $0 { return true }
+        if case .lifecycleState(.available(releaseNotes: nil), _, _, _, _, _, _) = $0 {
+          return true
+        }
         return false
       })
   }
