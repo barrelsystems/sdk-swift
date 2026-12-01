@@ -28,7 +28,44 @@ import Testing
     let updateEligibility = verifyAndParseUpdateEligibility(response, publicKeyPEM: pem)
     #expect(
       updateEligibility
-        == .unrestricted(issuedAt: "2026-01-01T00:00:00Z", environment: "production"))
+        == .unrestricted(
+          issuedAt: "2026-01-01T00:00:00Z", environment: "production", releaseNotes: nil))
+  }
+
+  @Test func releaseNotesRoundTripsOnAHeldDecisionWithoutAffectingUnrestricted() throws {
+    let privateKey = Curve25519.Signing.PrivateKey()
+    let pem = testPublicKeyPEM(fromRawEd25519PublicKey: privateKey.publicKey.rawRepresentation)
+    let updateEligibilityJSON =
+      #"{"type":"held","issuedAt":"2026-01-01T00:00:00Z","environment":"production","releaseNotes":"Backend-authored notes."}"#
+    let signature = try privateKey.signature(for: Data(updateEligibilityJSON.utf8))
+
+    let response = CheckInResponse(
+      protocolVersion: 1, updateEligibility: updateEligibilityJSON,
+      signature: signature.base64EncodedString())
+    let updateEligibility = verifyAndParseUpdateEligibility(response, publicKeyPEM: pem)
+    #expect(
+      updateEligibility
+        == .held(
+          issuedAt: "2026-01-01T00:00:00Z", environment: "production", reason: nil, until: nil,
+          releaseNotes: "Backend-authored notes."))
+  }
+
+  @Test func releaseNotesIsAbsentRatherThanSynthesizedWhenTheDecisionCarriesNone() throws {
+    let privateKey = Curve25519.Signing.PrivateKey()
+    let pem = testPublicKeyPEM(fromRawEd25519PublicKey: privateKey.publicKey.rawRepresentation)
+    let updateEligibilityJSON =
+      #"{"type":"eligible","issuedAt":"2026-01-01T00:00:00Z","environment":"production"}"#
+    let signature = try privateKey.signature(for: Data(updateEligibilityJSON.utf8))
+
+    let response = CheckInResponse(
+      protocolVersion: 1, updateEligibility: updateEligibilityJSON,
+      signature: signature.base64EncodedString())
+    let updateEligibility = verifyAndParseUpdateEligibility(response, publicKeyPEM: pem)
+    #expect(
+      updateEligibility
+        == .eligible(
+          issuedAt: "2026-01-01T00:00:00Z", environment: "production", priority: nil,
+          releaseNotes: nil))
   }
 
   @Test func rejectsAnUpdateEligibilitySignedByADifferentKey() throws {

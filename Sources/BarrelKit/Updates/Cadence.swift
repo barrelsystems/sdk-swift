@@ -42,7 +42,7 @@ func updateEligibilityHoldsTheVendorCheck(
 )
   -> Bool
 {
-  guard case .held(let issuedAt, _, _, let until) = updateEligibility else { return false }
+  guard case .held(let issuedAt, _, _, let until, _) = updateEligibility else { return false }
   guard let issuedAtDate = parseISO8601(issuedAt) else { return false }
   if now.timeIntervalSince(issuedAtDate) > holdCacheMaxAge { return false }
   if let until, let untilDate = parseISO8601(until), now > untilDate { return false }

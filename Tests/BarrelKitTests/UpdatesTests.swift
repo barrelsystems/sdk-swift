@@ -76,7 +76,9 @@ private actor AuthorizationGate {
 
     firstSubscription.remove()
     updates.fireEligibilityChanged(
-      .held(issuedAt: "2026-01-01T00:00:00Z", environment: "test", reason: nil, until: nil))
+      .held(
+        issuedAt: "2026-01-01T00:00:00Z", environment: "test", reason: nil, until: nil,
+        releaseNotes: nil))
     #expect(first.count == 1)
     #expect(second.count == 2)
     #expect(second.last?.state == .applying)
@@ -94,15 +96,41 @@ private actor AuthorizationGate {
     #expect(observed.first?.lastError == nil)
 
     updates.fireEligibilityChanged(
-      .unrestricted(issuedAt: "2026-01-01T00:00:00Z", environment: "test"))
+      .unrestricted(issuedAt: "2026-01-01T00:00:00Z", environment: "test", releaseNotes: nil))
     #expect(observed.count == 2)
     #expect(observed.last?.state == .idle)
     #expect(observed.last?.eligibility != nil)
     subscription.remove()
     subscription.remove()
     updates.fireEligibilityChanged(
-      .held(issuedAt: "2026-01-01T00:00:00Z", environment: "test", reason: nil, until: nil))
+      .held(
+        issuedAt: "2026-01-01T00:00:00Z", environment: "test", reason: nil, until: nil,
+        releaseNotes: nil))
     #expect(observed.count == 2)
+  }
+
+  @Test func eligibilitysReleaseNotesDoesNotCollideWithTheAdaptersOwnStateReleaseNotes() {
+    let adapter = SparkleUpdaterAdapter(hostBundle: .main, bufferedFactsStore: BufferedFactsStore())
+    let updates = Updates()
+    updates.adapter = adapter
+    var observed: [Updates.Status] = []
+    let subscription = updates.subscribe { observed.append($0) }
+
+    adapter.handleUpdateFound(
+      version: "2.0.0", releaseNotes: "Adapter-sourced notes.", reply: { _ in })
+    updates.fireStateChanged(adapter.getUpdateState())
+    updates.fireEligibilityChanged(
+      .eligible(
+        issuedAt: "2026-01-01T00:00:00Z", environment: "test", priority: nil,
+        releaseNotes: "Backend-authored notes."))
+
+    #expect(observed.last?.state == .available(releaseNotes: "Adapter-sourced notes."))
+    #expect(
+      observed.last?.eligibility
+        == .eligible(
+          issuedAt: "2026-01-01T00:00:00Z", environment: "test", priority: nil,
+          releaseNotes: "Backend-authored notes."))
+    subscription.remove()
   }
 
   @Test func actionsReportNotReadyBeforeInitialization() async {
@@ -233,7 +261,8 @@ private actor AuthorizationGate {
     #expect(
       updates.snapshot().eligibility
         == .held(
-          issuedAt: "2026-01-01T00:00:00Z", environment: "production", reason: nil, until: nil))
+          issuedAt: "2026-01-01T00:00:00Z", environment: "production", reason: nil, until: nil,
+          releaseNotes: nil))
   }
 
 }
