@@ -152,16 +152,16 @@ private func classify(_ fact: BufferedFact) -> Classification {
   switch fact {
   case .targetVersion: return Classification(discriminant: "targetVersion:\(context)", priority: 1)
   case .updateError(let failure, _, _, _, _, _, _):
-    return Classification(
-      discriminant:
-        "\(context):updateError:\(failure.phase.rawValue):\(failure.failureMode.rawValue):\(failure.platform):\(failure.errorCode)",
-      priority: 1)
+    let discriminant =
+      "\(context):updateError:\(failure.phase.rawValue):\(failure.failureMode.rawValue)"
+      + ":\(failure.platform):\(failure.errorCode)"
+    return Classification(discriminant: discriminant, priority: 1)
   case .lifecycleState(let state, _, _, _, _, _, _):
     if case .failed(let category, let failureMode, let errorCode) = state {
-      return Classification(
-        discriminant:
-          "\(context):lifecycleState:failed:\(category.rawValue):\(failureMode.rawValue):\(errorCode)",
-        priority: 1)
+      let discriminant =
+        "\(context):lifecycleState:failed:\(category.rawValue):\(failureMode.rawValue)"
+        + ":\(errorCode)"
+      return Classification(discriminant: discriminant, priority: 1)
     }
 
     let typeKey = lifecycleStateTypeKey(state)

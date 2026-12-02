@@ -20,7 +20,8 @@ extension Updates {
     /// The user or Sparkle cancelled an in-progress download or install.
     case updateCancelled
     /// Something in the check/download/install pipeline failed.
-    case failed(category: Updates.FailureCategory, failureMode: Updates.FailureMode, errorCode: String)
+    case failed(
+      category: Updates.FailureCategory, failureMode: Updates.FailureMode, errorCode: String)
   }
 
 }
