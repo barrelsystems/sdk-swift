@@ -8,7 +8,7 @@ import Testing
     let store = BufferedFactsStore()
     let failure = Updates.Failure(
       phase: .install, failureMode: .applyNotConfirmed,
-      title: "Update not confirmed", platform: "version-check", platformCode: "mismatch")
+      title: "Update not confirmed", platform: "version-check", errorCode: "mismatch")
     await store.recordExpectedVersionError(failure, expectedVersion: "2.0.0")
     let facts = await store.snapshot()
 
@@ -50,7 +50,7 @@ import Testing
     await store.recordUpdateError(
       Updates.Failure(
         phase: .install, failureMode: .applyNotConfirmed,
-        title: "Update not confirmed", platform: "sparkle", platformCode: "test-code"))
+        title: "Update not confirmed", platform: "sparkle", errorCode: "test-code"))
     let facts = await store.snapshot()
 
     #expect(facts.count == 3)
@@ -127,10 +127,10 @@ import Testing
   @Test func aFullBufferOfTerminalFactsIsNeverDisplacedByAnIntermediateOne() async {
     let store = BufferedFactsStore()
     // Fill the buffer with 32 distinct terminal ("failed") facts -- each
-    // discriminated by a unique platformCode, so none merge.
+    // discriminated by a unique errorCode, so none merge.
     for i in 0..<32 {
       await store.recordUpdateState(
-        .failed(category: .updater, code: .unknown, platformCode: "code-\(i)"))
+        .failed(category: .updater, failureMode: .unknown, errorCode: "code-\(i)"))
     }
     #expect(await store.snapshot().count == 32)
 
@@ -154,7 +154,7 @@ import Testing
     await store.recordUpdateState(.applying)
     for i in 0..<31 {
       await store.recordUpdateState(
-        .failed(category: .updater, code: .unknown, platformCode: "code-\(i)"))
+        .failed(category: .updater, failureMode: .unknown, errorCode: "code-\(i)"))
     }
     #expect(await store.snapshot().count == 32)
 
@@ -176,7 +176,7 @@ import Testing
     let failure = Updates.Failure(
       phase: .download, failureMode: .downloadTransportFailed,
       title: "The update download failed at the network layer.",
-      platform: "sparkle", platformCode: "test-code")
+      platform: "sparkle", errorCode: "test-code")
 
     let store = BufferedFactsStore()
     await store.configure(filePath: path)
@@ -205,7 +205,7 @@ import Testing
     await store.recordUpdateState(.checking)
     for i in 1..<32 {
       await store.recordUpdateState(
-        .failed(category: .updater, code: .unknown, platformCode: "code-\(i)"))
+        .failed(category: .updater, failureMode: .unknown, errorCode: "code-\(i)"))
     }
     #expect(await store.snapshot().count == 32)
 

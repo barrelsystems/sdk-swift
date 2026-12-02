@@ -13,13 +13,13 @@ func toWireBufferedFact(_ fact: BufferedFact) -> WireBufferedFact {
     return WireBufferedFact(
       targetVersion: fact.targetVersionContext, channel: fact.channelContext,
       kind: "lifecycleState", firstObservedAt: first, lastObservedAt: last, occurrenceCount: count,
-      state: state, phase: nil, failureMode: nil, platformCode: nil)
+      state: state, phase: nil, failureMode: nil, errorCode: nil)
   case .updateError(let failure, let first, let last, let count, _, _, _):
     return WireBufferedFact(
       targetVersion: fact.targetVersionContext, channel: fact.channelContext, kind: "updateError",
       firstObservedAt: first, lastObservedAt: last, occurrenceCount: count,
       state: nil, phase: failure.phase, failureMode: failure.failureMode,
-      platformCode: failure.platformCode)
+      errorCode: failure.errorCode)
   }
 }
 

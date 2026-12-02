@@ -73,17 +73,17 @@ extension Updates {
     /// The canonical name of the adapter library this failure came from, e.g. `"sparkle"`.
     public var platform: String
     /// The adapter library's own error identifier, unmapped.
-    public var platformCode: String
+    public var errorCode: String
 
     public init(
       phase: Updates.Phase, failureMode: Updates.FailureMode, title: String, platform: String,
-      platformCode: String
+      errorCode: String
     ) {
       self.phase = phase
       self.failureMode = failureMode
       self.title = title
       self.platform = platform
-      self.platformCode = platformCode
+      self.errorCode = errorCode
     }
   }
 

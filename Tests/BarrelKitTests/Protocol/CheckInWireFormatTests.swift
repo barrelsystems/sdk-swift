@@ -13,7 +13,7 @@ import Testing
     #expect(wire.state == .checking)
     #expect(wire.phase == nil)
     #expect(wire.failureMode == nil)
-    #expect(wire.platformCode == nil)
+    #expect(wire.errorCode == nil)
   }
 
   // The backend's schema has no `failure`/`title`/`platform` fields --
@@ -22,7 +22,7 @@ import Testing
   @Test func flattensAnUpdateErrorFactsFailureFieldsOntoTheWireShape() {
     let failure = Updates.Failure(
       phase: .download, failureMode: .manifestUnreachable, title: "Update server unreachable",
-      platform: "sparkle", platformCode: "SUAppcastError")
+      platform: "sparkle", errorCode: "SUAppcastError")
     let fact = BufferedFact.updateError(
       failure: failure, firstObservedAt: "2026-01-01T00:00:00.000Z",
       lastObservedAt: "2026-01-01T00:00:00.000Z", occurrenceCount: 1)
@@ -30,7 +30,7 @@ import Testing
     #expect(wire.kind == "updateError")
     #expect(wire.phase == .download)
     #expect(wire.failureMode == .manifestUnreachable)
-    #expect(wire.platformCode == "SUAppcastError")
+    #expect(wire.errorCode == "SUAppcastError")
     #expect(wire.state == nil)
   }
 
