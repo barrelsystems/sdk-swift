@@ -125,7 +125,7 @@ import Testing
     await store.recordUpdateError(
       Updates.Failure(
         phase: .download, failureMode: .downloadTransportFailed, title: "stale title",
-        platform: "sparkle", platformCode: "SUDownloadError"))
+        platform: "sparkle", errorCode: "SUDownloadError"))
     let adapter = SparkleUpdaterAdapter(hostBundle: .main, bufferedFactsStore: store)
 
     await adapter.hydrateLastErrorFromBufferedFacts()
@@ -133,7 +133,7 @@ import Testing
 
     #expect(lastError?.phase == .download)
     #expect(lastError?.failureMode == .downloadTransportFailed)
-    #expect(lastError?.platformCode == "SUDownloadError")
+    #expect(lastError?.errorCode == "SUDownloadError")
     #expect(lastError?.title == resolveFailureTitle(.downloadTransportFailed))
   }
 
@@ -165,7 +165,7 @@ import Testing
     let failure = adapter.getLastUpdateError()
     #expect(failure?.phase == .check)
     #expect(failure?.failureMode == .releaseNotesFailed)
-    #expect(failure?.platformCode == "SUReleaseNotesError")
+    #expect(failure?.errorCode == "SUReleaseNotesError")
   }
 
   // Spec: Sparkle reports "no update found" with the generic SUNoUpdateError
@@ -187,12 +187,12 @@ import Testing
     let failure = adapter.getLastUpdateError()
     #expect(failure?.phase == .config)
     #expect(failure?.failureMode == .platformUnsupported)
-    #expect(failure?.platformCode == "SPUNoUpdateFoundReasonSystemIsTooOld")
+    #expect(failure?.errorCode == "SPUNoUpdateFoundReasonSystemIsTooOld")
     #expect(
       adapter.getUpdateState()
         == .failed(
-          category: .updater, code: .platformUnsupported,
-          platformCode: "SPUNoUpdateFoundReasonSystemIsTooOld"))
+          category: .updater, failureMode: .platformUnsupported,
+          errorCode: "SPUNoUpdateFoundReasonSystemIsTooOld"))
   }
 
   // Spec: the ordinary "you're already current" reasons stay a no-op --

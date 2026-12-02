@@ -50,7 +50,7 @@ import Testing
     #expect(cases.count == 31)
     #expect(Set(cases.map { $0.0.rawValue }).count == cases.count)
 
-    for (code, phase, mode, platformCode) in cases {
+    for (code, phase, mode, errorCode) in cases {
       let adapter = SparkleUpdaterAdapter(
         hostBundle: .main, bufferedFactsStore: BufferedFactsStore())
       #expect(adapter.getLastUpdateError() == nil)
@@ -64,12 +64,12 @@ import Testing
       #expect(failure?.phase == phase)
       #expect(failure?.failureMode == mode)
       #expect(failure?.platform == "sparkle")
-      #expect(failure?.platformCode == platformCode)
+      #expect(failure?.errorCode == errorCode)
       #expect(failure?.title == resolveFailureTitle(mode))
       #expect(
         adapter.getUpdateState()
           == .failed(
-            category: category(forPhase: phase), code: mode, platformCode: platformCode))
+            category: category(forPhase: phase), failureMode: mode, errorCode: errorCode))
       #expect(acknowledgements == 1)
 
       adapter.showUserInitiatedUpdateCheck(cancellation: {})
@@ -99,7 +99,7 @@ import Testing
     #expect(failure?.failureMode == .unknown)
     #expect(failure?.phase == .unknown)
     #expect(failure?.platform == "sparkle")
-    #expect(failure?.platformCode == "SUUnknownError(999999)")
+    #expect(failure?.errorCode == "SUUnknownError(999999)")
   }
 
   @Test @MainActor func delegateOnlyAbortReportsCancellationAndFailure() {
@@ -121,7 +121,7 @@ import Testing
     #expect(
       adapter.getUpdateState()
         == .failed(
-          category: .download, code: .downloadTransportFailed, platformCode: "SUDownloadError"))
+          category: .download, failureMode: .downloadTransportFailed, errorCode: "SUDownloadError"))
   }
 
   @Test @MainActor func driverAndDelegateCallbacksCountOneFailureOnce() async {

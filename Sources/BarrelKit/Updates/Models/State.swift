@@ -20,14 +20,14 @@ extension Updates {
     /// The user or Sparkle cancelled an in-progress download or install.
     case updateCancelled
     /// Something in the check/download/install pipeline failed.
-    case failed(category: Updates.FailureCategory, code: Updates.FailureMode, platformCode: String)
+    case failed(category: Updates.FailureCategory, failureMode: Updates.FailureMode, errorCode: String)
   }
 
 }
 
 extension Updates.State: Codable {
   private enum CodingKeys: String, CodingKey {
-    case type, progress, category, code, platformCode, releaseNotes
+    case type, progress, category, failureMode, errorCode, releaseNotes
   }
 
   public init(from decoder: Decoder) throws {
@@ -47,8 +47,8 @@ extension Updates.State: Codable {
     case "failed":
       self = .failed(
         category: try container.decode(Updates.FailureCategory.self, forKey: .category),
-        code: try container.decode(Updates.FailureMode.self, forKey: .code),
-        platformCode: try container.decode(String.self, forKey: .platformCode)
+        failureMode: try container.decode(Updates.FailureMode.self, forKey: .failureMode),
+        errorCode: try container.decode(String.self, forKey: .errorCode)
       )
     default:
       throw DecodingError.dataCorruptedError(
@@ -70,11 +70,11 @@ extension Updates.State: Codable {
     case .downloaded: try container.encode("downloaded", forKey: .type)
     case .applying: try container.encode("applying", forKey: .type)
     case .updateCancelled: try container.encode("update-cancelled", forKey: .type)
-    case .failed(let category, let code, let platformCode):
+    case .failed(let category, let failureMode, let errorCode):
       try container.encode("failed", forKey: .type)
       try container.encode(category, forKey: .category)
-      try container.encode(code, forKey: .code)
-      try container.encode(platformCode, forKey: .platformCode)
+      try container.encode(failureMode, forKey: .failureMode)
+      try container.encode(errorCode, forKey: .errorCode)
     }
   }
 }

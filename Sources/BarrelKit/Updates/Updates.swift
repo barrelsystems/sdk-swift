@@ -293,7 +293,7 @@ public final class Updates {
     if expectedVersion != runningVersion {
       let (failure, _) = buildFailureState(
         platform: "version-check", failureMode: .applyNotConfirmed, phase: .install,
-        platformCode: "expected \(expectedVersion), running \(runningVersion)")
+        errorCode: "expected \(expectedVersion), running \(runningVersion)")
       await bufferedFactsStore.recordExpectedVersionError(failure, expectedVersion: expectedVersion)
     }
     await versionExpectationStore.clear(filePath: filePath)
@@ -318,7 +318,7 @@ public final class Updates {
 private func fallbackFailure() -> Updates.Failure {
   Updates.Failure(
     phase: .install, failureMode: .unknown, title: "Update failed", platform: "sparkle",
-    platformCode: "unknown")
+    errorCode: "unknown")
 }
 
 private func terminalDownloadOutcome(
@@ -332,7 +332,7 @@ private func terminalDownloadOutcome(
       lastError()
       ?? Updates.Failure(
         phase: .download, failureMode: .unknown, title: "Download failed", platform: "sparkle",
-        platformCode: "unknown")
+        errorCode: "unknown")
     return .failure(Updates.ActionError.failed(failure))
   default: return nil
   }

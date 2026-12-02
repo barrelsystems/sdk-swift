@@ -98,7 +98,7 @@ private let sparkleErrorNamesByCode: [OSStatus: String] = [
 ]
 
 /// `SUError` exposes no string-name API -- this maps the stable, finite
-/// enum back to its real case names, for a `platformCode` independent of
+/// enum back to its real case names, for a `errorCode` independent of
 /// Swift's own runtime description format.
 func sparkleErrorCaseName(_ code: OSStatus) -> String {
   sparkleErrorNamesByCode[code] ?? "SUUnknownError(\(code))"

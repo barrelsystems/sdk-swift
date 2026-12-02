@@ -30,7 +30,7 @@ struct WireBufferedFact: Encodable, Sendable {
   /// Set when `kind == "updateError"`.
   var failureMode: Updates.FailureMode?
   /// Set when `kind == "updateError"`.
-  var platformCode: String?
+  var errorCode: String?
 }
 
 /// The body of every check-in request this SDK sends.
@@ -42,6 +42,7 @@ struct CheckInRequest: Encodable, Sendable {
   var eventId: String
   /// ISO 8601, set at the moment this request is built.
   var checkedInAt: String
+  var adapter: String = "sparkle"
   var sdkVersion: String
   var channel: String
   /// The app version this installation is currently running.

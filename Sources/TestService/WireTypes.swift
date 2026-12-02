@@ -42,5 +42,5 @@ struct ResultWrapper<T: Encodable>: Encodable {
 struct FactObservation: Codable, Sendable {
   let kind: String
   let state: Updates.State?
-  let platformCode: String?
+  let errorCode: String?
 }

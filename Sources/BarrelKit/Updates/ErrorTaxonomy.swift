@@ -39,15 +39,15 @@ func category(forPhase phase: Updates.Phase) -> Updates.FailureCategory {
 
 /// Builds the matching `Updates.Failure` and `Updates.State.failed` from one classification.
 func buildFailureState(
-  platform: String, failureMode: Updates.FailureMode, phase: Updates.Phase, platformCode: String
+  platform: String, failureMode: Updates.FailureMode, phase: Updates.Phase, errorCode: String
 ) -> (
   failure: Updates.Failure, state: Updates.State
 ) {
   let failure = Updates.Failure(
     phase: phase, failureMode: failureMode, title: resolveFailureTitle(failureMode),
     platform: platform,
-    platformCode: platformCode)
+    errorCode: errorCode)
   let state = Updates.State.failed(
-    category: category(forPhase: phase), code: failureMode, platformCode: platformCode)
+    category: category(forPhase: phase), failureMode: failureMode, errorCode: errorCode)
   return (failure, state)
 }

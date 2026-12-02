@@ -5,11 +5,11 @@ import Foundation
 func recordObservation(_ fact: FactObservation, store: BufferedFactsStore) async {
   if fact.kind == "lifecycleState", let state = fact.state {
     await store.recordUpdateState(state)
-  } else if fact.kind == "updateError", let code = fact.platformCode {
+  } else if fact.kind == "updateError", let code = fact.errorCode {
     await store.recordUpdateError(
       Updates.Failure(
         phase: .download, failureMode: .unknown,
-        title: "Derived display text", platform: "sparkle", platformCode: code))
+        title: "Derived display text", platform: "sparkle", errorCode: code))
   }
 }
 

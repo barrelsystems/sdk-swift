@@ -157,7 +157,7 @@ final class SparkleUpdaterAdapter: NSObject {
     lastError = Updates.Failure(
       phase: mostRecent.phase, failureMode: mostRecent.failureMode,
       title: resolveFailureTitle(mostRecent.failureMode), platform: mostRecent.platform,
-      platformCode: mostRecent.platformCode)
+      errorCode: mostRecent.errorCode)
   }
 }
 
@@ -229,7 +229,7 @@ extension SparkleUpdaterAdapter: SPUUserDriver {
       let (phase, failureMode) = mapSparkleNoUpdateFoundReason(reason)
     {
       applyFailure(
-        phase: phase, failureMode: failureMode, platformCode: noUpdateFoundReasonCaseName(reason))
+        phase: phase, failureMode: failureMode, errorCode: noUpdateFoundReasonCaseName(reason))
       acknowledgement()
       return
     }
@@ -319,17 +319,17 @@ extension SparkleUpdaterAdapter {
     }
 
     let (phase, failureMode) = mapSparkleError(code)
-    applyFailure(phase: phase, failureMode: failureMode, platformCode: sparkleErrorCaseName(code))
+    applyFailure(phase: phase, failureMode: failureMode, errorCode: sparkleErrorCaseName(code))
   }
 
   /// Shared tail end of classifying any Sparkle failure, regardless of
   /// which callback surfaced it -- builds the failure, buffers it, and
   /// transitions `state`.
   fileprivate func applyFailure(
-    phase: Updates.Phase, failureMode: Updates.FailureMode, platformCode: String
+    phase: Updates.Phase, failureMode: Updates.FailureMode, errorCode: String
   ) {
     let (failure, failedState) = buildFailureState(
-      platform: "sparkle", failureMode: failureMode, phase: phase, platformCode: platformCode)
+      platform: "sparkle", failureMode: failureMode, phase: phase, errorCode: errorCode)
     lastError = failure
     let knownTarget = targetVersion
     Task {

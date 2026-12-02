@@ -29,7 +29,7 @@ extension BufferedFact: Codable {
   // lookup table -- it must never reach disk. These keys exclude it, so
   // encoding `.updateError` can't accidentally persist it.
   private enum FailureCodingKeys: String, CodingKey {
-    case phase, failureMode, platform, platformCode
+    case phase, failureMode, platform, errorCode
   }
 
   init(from decoder: Decoder) throws {
@@ -61,7 +61,7 @@ extension BufferedFact: Codable {
         failureMode: failureMode,
         title: resolveFailureTitle(failureMode),  // re-derived, never read back from disk
         platform: try failureContainer.decode(String.self, forKey: .platform),
-        platformCode: try failureContainer.decode(String.self, forKey: .platformCode))
+        errorCode: try failureContainer.decode(String.self, forKey: .errorCode))
       self = .updateError(
         failure: failure,
         firstObservedAt: firstObservedAt, lastObservedAt: lastObservedAt,
@@ -95,7 +95,7 @@ extension BufferedFact: Codable {
       try failureContainer.encode(failure.phase, forKey: .phase)
       try failureContainer.encode(failure.failureMode, forKey: .failureMode)
       try failureContainer.encode(failure.platform, forKey: .platform)
-      try failureContainer.encode(failure.platformCode, forKey: .platformCode)
+      try failureContainer.encode(failure.errorCode, forKey: .errorCode)
       try container.encode(first, forKey: .firstObservedAt)
       try container.encode(last, forKey: .lastObservedAt)
       try container.encode(count, forKey: .occurrenceCount)
@@ -154,13 +154,13 @@ private func classify(_ fact: BufferedFact) -> Classification {
   case .updateError(let failure, _, _, _, _, _, _):
     return Classification(
       discriminant:
-        "\(context):updateError:\(failure.phase.rawValue):\(failure.failureMode.rawValue):\(failure.platform):\(failure.platformCode)",
+        "\(context):updateError:\(failure.phase.rawValue):\(failure.failureMode.rawValue):\(failure.platform):\(failure.errorCode)",
       priority: 1)
   case .lifecycleState(let state, _, _, _, _, _, _):
-    if case .failed(let category, let code, let platformCode) = state {
+    if case .failed(let category, let failureMode, let errorCode) = state {
       return Classification(
         discriminant:
-          "\(context):lifecycleState:failed:\(category.rawValue):\(code.rawValue):\(platformCode)",
+          "\(context):lifecycleState:failed:\(category.rawValue):\(failureMode.rawValue):\(errorCode)",
         priority: 1)
     }
 
