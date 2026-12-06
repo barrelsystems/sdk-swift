@@ -5,7 +5,9 @@ import Foundation
 func makeTestHostBundle() -> Bundle {
   let directory = FileManager.default.temporaryDirectory
     .appendingPathComponent("barrelkit-test-host-\(UUID().uuidString)")
+
   let contents = directory.appendingPathComponent("Contents")
+
   do {
     try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
   } catch {
@@ -28,6 +30,7 @@ func makeTestHostBundle() -> Bundle {
   else {
     fatalError("test-service: could not serialize the throwaway host bundle's Info.plist")
   }
+
   do {
     try plistData.write(to: contents.appendingPathComponent("Info.plist"))
   } catch {
@@ -38,5 +41,6 @@ func makeTestHostBundle() -> Bundle {
     fatalError(
       "test-service: Bundle(url:) returned nil for the just-written host bundle at \(directory)")
   }
+
   return bundle
 }

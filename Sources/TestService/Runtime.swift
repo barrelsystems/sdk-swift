@@ -13,18 +13,24 @@ final class AdapterInstance {
     guard let adapter = runtime.updates.adapter else {
       preconditionFailure("SDK has not initialized")
     }
+
     return adapter
   }
 
   init(request: CreateAdapterRequest) {
     let messages = debugMessages
     let probe = UpdaterProbe()
+
     self.probe = probe
+
     dataDirectory = FileManager.default.temporaryDirectory.appendingPathComponent(
       "barrel-runtime-\(UUID().uuidString)")
+
     do {
       try FileManager.default.createDirectory(at: dataDirectory, withIntermediateDirectories: true)
+
       let key = try JSONEncoder().encode(["publicKeyPEM": request.publicKeyPem])
+
       try key.write(to: dataDirectory.appendingPathComponent("barrel-trusted-key.json"))
     } catch { preconditionFailure("Could not create isolated SDK storage: \(error)") }
 
@@ -41,14 +47,18 @@ final class AdapterInstance {
           let adapter = SparkleUpdaterAdapter(
             hostBundle: bundle, bufferedFactsStore: facts,
             checkForUpdates: { probe.checkForUpdates() })
+
           probe.adapter = adapter
+
           return adapter
         },
         writeDebugLog: { message in messages.write { $0.append(message) } },
         scheduleCadence: { params in
           if request.lifecycle == true { return startCadence(params) }
+
           return CadenceTicker(params: params)
         }))
+
     do {
       try runtime.initialize(
         InitConfig(
@@ -69,12 +79,14 @@ final class AdapterRegistry: @unchecked Sendable {
 
   func create(_ request: CreateAdapterRequest) -> String {
     let id = UUID().uuidString
+
     let instance = runOnMain {
       AdapterInstance(request: request)
     }
 
     runBlocking(fallback: ()) { await instance.runtime.updates.ready() }
     adapters.write { $0[id] = instance }
+
     return id
   }
 

@@ -47,7 +47,9 @@ func buildFailureState(
     phase: phase, failureMode: failureMode, title: resolveFailureTitle(failureMode),
     platform: platform,
     errorCode: errorCode)
+
   let state = Updates.State.failed(
     category: category(forPhase: phase), failureMode: failureMode, errorCode: errorCode)
+
   return (failure, state)
 }

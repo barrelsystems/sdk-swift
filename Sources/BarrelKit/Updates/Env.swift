@@ -10,11 +10,15 @@ struct ObservedEnvironment {
 func collectEnvironment() -> ObservedEnvironment {
   let version =
     Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
+
   let os = ProcessInfo.processInfo.operatingSystemVersion
+
   #if arch(arm64)
     let arch = "arm64"
+
   #else
     let arch = "x64"
+
   #endif
 
   return ObservedEnvironment(

@@ -12,6 +12,7 @@ func ed25519PublicKey(fromPEM pem: String) -> Curve25519.Signing.PublicKey? {
     .replacingOccurrences(of: "-----BEGIN PUBLIC KEY-----", with: "")
     .replacingOccurrences(of: "-----END PUBLIC KEY-----", with: "")
     .trimmingCharacters(in: .whitespacesAndNewlines)
+
   guard let der = Data(base64Encoded: body, options: .ignoreUnknownCharacters),
     der.count == ed25519SPKIPrefixLength + 32
   else { return nil }

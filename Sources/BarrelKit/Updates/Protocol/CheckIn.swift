@@ -40,6 +40,7 @@ struct CheckInParams: Sendable {
 /// to `nil`, and the caller's next scheduled tick is the retry.
 func sendCheckIn(_ params: CheckInParams) async -> CheckInResponse? {
   let env = collectEnvironment()
+
   let body = CheckInRequest(
     protocolVersion: protocolVersion,
     installationId: params.connection.installationId,

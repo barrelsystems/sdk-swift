@@ -20,10 +20,12 @@ actor TrustedKeyStore {
       let publicKeyPEM = parsed["publicKeyPEM"]
     {
       cachedKeyPEM = publicKeyPEM
+
       return publicKeyPEM
     }
 
     cachedKeyPEM = builtInKeyPEM
+
     return builtInKeyPEM
   }
 
@@ -48,6 +50,7 @@ actor TrustedKeyStore {
     else { return }
 
     cachedKeyPEM = nextPublicKeyPEM
+
     guard let filePath, let data = try? JSONEncoder().encode(["publicKeyPEM": nextPublicKeyPEM])
     else { return }
 
@@ -55,6 +58,7 @@ actor TrustedKeyStore {
       PersistenceWriter.persist(path: filePath, data: data)
       await PersistenceWriter.waitForPendingWrites()
     }
+
     rotationInFlight = persistTask
     await persistTask.value
   }

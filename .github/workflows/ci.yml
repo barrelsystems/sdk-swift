@@ -30,7 +30,7 @@ jobs:
         run: swift test -Xswiftc -warnings-as-errors
 
       - name: Build example app
-        working-directory: Examples/BasicSwiftApp
+        working-directory: Examples/SwiftApp
         run: swift build -Xswiftc -warnings-as-errors
 
       - name: Setup Node

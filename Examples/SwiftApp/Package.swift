@@ -2,17 +2,17 @@
 import PackageDescription
 
 let package = Package(
-  name: "BasicSwiftApp",
+  name: "SwiftApp",
   platforms: [.macOS(.v13)],
   products: [
-    .executable(name: "BasicSwiftApp", targets: ["BasicSwiftApp"])
+    .executable(name: "SwiftApp", targets: ["SwiftApp"])
   ],
   dependencies: [
     .package(path: "../..")
   ],
   targets: [
     .executableTarget(
-      name: "BasicSwiftApp",
+      name: "SwiftApp",
       dependencies: [.product(name: "BarrelKit", package: "sdk-swift")],
       exclude: ["Resources/Info.plist"],
       linkerSettings: [
@@ -20,7 +20,7 @@ let package = Package(
           "-Xlinker", "-sectcreate",
           "-Xlinker", "__TEXT",
           "-Xlinker", "__info_plist",
-          "-Xlinker", "Sources/BasicSwiftApp/Resources/Info.plist",
+          "-Xlinker", "Sources/SwiftApp/Resources/Info.plist",
         ])
       ]
     )

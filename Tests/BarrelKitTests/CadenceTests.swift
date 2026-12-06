@@ -30,6 +30,7 @@ import Testing
     let updateEligibility = Updates.Eligibility.held(
       issuedAt: ISO8601DateFormatter().string(from: Date().addingTimeInterval(-3600)),
       environment: "production", reason: nil, until: nil, releaseNotes: nil)
+
     #expect(updateEligibilityHoldsTheVendorCheck(updateEligibility, holdCacheMaxAge: 24 * 60 * 60))
   }
 
@@ -41,6 +42,7 @@ import Testing
     let updateEligibility = Updates.Eligibility.unrestricted(
       issuedAt: ISO8601DateFormatter().string(from: Date()), environment: "production",
       releaseNotes: nil)
+
     #expect(!updateEligibilityHoldsTheVendorCheck(updateEligibility, holdCacheMaxAge: 24 * 60 * 60))
   }
 
@@ -48,6 +50,7 @@ import Testing
     let updateEligibility = Updates.Eligibility.eligible(
       issuedAt: ISO8601DateFormatter().string(from: Date()), environment: "production",
       priority: nil, releaseNotes: nil)
+
     #expect(!updateEligibilityHoldsTheVendorCheck(updateEligibility, holdCacheMaxAge: 24 * 60 * 60))
   }
 
@@ -55,6 +58,7 @@ import Testing
     let updateEligibility = Updates.Eligibility.held(
       issuedAt: ISO8601DateFormatter().string(from: Date().addingTimeInterval(-2 * 60 * 60)),
       environment: "production", reason: nil, until: nil, releaseNotes: nil)
+
     #expect(!updateEligibilityHoldsTheVendorCheck(updateEligibility, holdCacheMaxAge: 60 * 60))
   }
 
@@ -64,6 +68,7 @@ import Testing
       environment: "production", reason: nil,
       until: ISO8601DateFormatter().string(from: Date().addingTimeInterval(-30)),
       releaseNotes: nil)
+
     #expect(!updateEligibilityHoldsTheVendorCheck(updateEligibility, holdCacheMaxAge: 24 * 60 * 60))
   }
 
@@ -73,6 +78,7 @@ import Testing
       environment: "production", reason: nil,
       until: ISO8601DateFormatter().string(from: Date().addingTimeInterval(3600)),
       releaseNotes: nil)
+
     #expect(updateEligibilityHoldsTheVendorCheck(updateEligibility, holdCacheMaxAge: 24 * 60 * 60))
   }
 
@@ -80,6 +86,7 @@ import Testing
     let config = InitConfig(
       projectToken: "cred",
       updates: Updates.Config(holdCacheMaxAge: 8 * 24 * 60 * 60))
+
     #expect(throws: BarrelConfigError.self) {
       try BarrelKit.shared.initialize(config)
     }
@@ -91,6 +98,7 @@ import Testing
 /// `willRespond()`, instead of each re-implementing the same response.
 private class StubCheckInProtocol: URLProtocol {
   override class func canInit(with request: URLRequest) -> Bool { true }
+
   override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
   func willRespond() {}
@@ -98,12 +106,15 @@ private class StubCheckInProtocol: URLProtocol {
   override func startLoading() {
     willRespond()
     let body = #"{"protocolVersion":1,"updateEligibility":"{}","signature":"sig"}"#
+
     guard let url = request.url,
       let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)
     else {
       client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+
       return
     }
+
     client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
     client?.urlProtocol(self, didLoad: Data(body.utf8))
     client?.urlProtocolDidFinishLoading(self)
@@ -114,6 +125,7 @@ private class StubCheckInProtocol: URLProtocol {
 
 private final class CountingCheckInProtocol: StubCheckInProtocol {
   nonisolated(unsafe) static var requestCount = 0
+
   override func willRespond() { Self.requestCount += 1 }
 }
 
@@ -122,13 +134,16 @@ private final class QuietCheckInProtocol: StubCheckInProtocol {}
 
 private func mockedSession(protocolClass: URLProtocol.Type) -> URLSession {
   let config = URLSessionConfiguration.ephemeral
+
   config.protocolClasses = [protocolClass]
+
   return URLSession(configuration: config)
 }
 
 private func countingSession() -> URLSession {
   mockedSession(protocolClass: CountingCheckInProtocol.self)
 }
+
 private func quietSession() -> URLSession {
   mockedSession(protocolClass: QuietCheckInProtocol.self)
 }
@@ -161,21 +176,26 @@ private func testCadenceParams(_ options: TestCadenceOptions) -> CadenceParams {
   @Test @MainActor func intervalAboveTheCeilingIsClampedDownToIt() async {
     let ticker = startCadence(
       testCadenceParams(TestCadenceOptions(checkInInterval: 6 * 60 * 60, session: quietSession())))
+
     defer { Task { await ticker.stop() } }
 
     var intervalMs: Double?
+
     for _ in 0..<50 {
       intervalMs = await ticker.intervalMs()
       if intervalMs != nil { break }
+
       await Task.yield()
     }
 
     guard let resolvedIntervalMs = intervalMs else {
       Issue.record("expected intervalMs() to resolve once the ticker attached its bindings")
+
       return
     }
 
     let ceilingMs = maxIntervalSeconds * 1000
+
     // Jitter is +/-10-15%, applied on top of the clamp -- bound generously
     // around the ceiling rather than asserting an exact value.
     #expect(resolvedIntervalMs >= ceilingMs * 0.8)
@@ -189,15 +209,18 @@ private func testCadenceParams(_ options: TestCadenceOptions) -> CadenceParams {
       CountingCheckInProtocol.requestCount = 0
       let gate = SnapshotGate()
       var params = testCadenceParams(TestCadenceOptions(session: countingSession()))
+
       params.getBufferedFacts = { await gate.snapshot() }
       let ticker = CadenceTicker(params: params)
       let transition = Task { await ticker.stateChanged() }
+
       await gate.waitUntilBlocked()
 
       await ticker.tick()
       #expect(CountingCheckInProtocol.requestCount == 0)
 
       if stopWhileBlocked { await ticker.stop() }
+
       await gate.release()
       await transition.value
 
@@ -209,10 +232,13 @@ private func testCadenceParams(_ options: TestCadenceOptions) -> CadenceParams {
   @Test func targetDiscoveryBypassesTheProgressWindow() async {
     CountingCheckInProtocol.requestCount = 0
     let facts = BufferedFactsStore()
+
     var params = testCadenceParams(
       TestCadenceOptions(debounceSeconds: 5, session: countingSession()))
+
     params.getBufferedFacts = { await facts.snapshot() }
     let ticker = CadenceTicker(params: params)
+
     await ticker.stateChanged()
     #expect(CountingCheckInProtocol.requestCount == 1)
     await facts.recordTargetVersion("2.0.0")
@@ -225,6 +251,7 @@ private func testCadenceParams(_ options: TestCadenceOptions) -> CadenceParams {
 
   @Test func applyingBypassesAnOpenDebounceWindow() async {
     CountingCheckInProtocol.requestCount = 0
+
     let ticker = CadenceTicker(
       params: testCadenceParams(TestCadenceOptions(debounceSeconds: 5, session: countingSession())))
 
@@ -239,6 +266,7 @@ private func testCadenceParams(_ options: TestCadenceOptions) -> CadenceParams {
   // cannot wait until after the process exits.
   @Test func aLoneStateChangeFiresImmediatelyWithoutWaitingOutTheWindow() async {
     CountingCheckInProtocol.requestCount = 0
+
     let ticker = CadenceTicker(
       params: testCadenceParams(TestCadenceOptions(debounceSeconds: 5, session: countingSession())))
 
@@ -250,6 +278,7 @@ private func testCadenceParams(_ options: TestCadenceOptions) -> CadenceParams {
   // A burst sends its first state immediately and its settled state once.
   @Test func aBurstFiresImmediatelyThenOnceMoreAfterSettling() async {
     CountingCheckInProtocol.requestCount = 0
+
     let ticker = CadenceTicker(
       params: testCadenceParams(
         TestCadenceOptions(debounceSeconds: 0.05, session: countingSession())))
@@ -269,12 +298,14 @@ private func testCadenceParams(_ options: TestCadenceOptions) -> CadenceParams {
 
   @Test func twoStateChangesFartherApartThanTheWindowProduceTwoCheckIns() async {
     CountingCheckInProtocol.requestCount = 0
+
     let ticker = CadenceTicker(
       params: testCadenceParams(
         TestCadenceOptions(debounceSeconds: 0.05, session: countingSession())))
 
     await ticker.stateChanged()
     try? await Task.sleep(nanoseconds: 200_000_000)
+
     await ticker.stateChanged()
     try? await Task.sleep(nanoseconds: 200_000_000)
 
@@ -289,6 +320,7 @@ private actor SnapshotGate {
 
   func snapshot() async -> [BufferedFact] {
     reads += 1
+
     if reads == 2 {
       await withCheckedContinuation { continuation in
         blocked = continuation
@@ -296,11 +328,13 @@ private actor SnapshotGate {
         observer = nil
       }
     }
+
     return []
   }
 
   func waitUntilBlocked() async {
     if blocked != nil { return }
+
     await withCheckedContinuation { observer = $0 }
   }
 

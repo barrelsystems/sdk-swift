@@ -5,9 +5,11 @@ import Foundation
 struct RuntimeEnvironment {
   var hostBundle: Bundle = .main
   var dataDirectory: URL?
+
   var makeAdapter: (Bundle, BufferedFactsStore) -> SparkleUpdaterAdapter = {
     SparkleUpdaterAdapter(hostBundle: $0, bufferedFactsStore: $1)
   }
+
   var writeDebugLog: @Sendable (String) -> Void = { print("[barrel-kit] \($0)") }
   var scheduleCadence: @MainActor (CadenceParams) -> CadenceTicker = startCadence
 }
@@ -36,8 +38,10 @@ public final class Updates {
   /// Delivers a complete snapshot immediately and after changes.
   public func subscribe(_ listener: @escaping (Status) -> Void) -> Subscription {
     let id = UUID()
+
     listeners[id] = listener
     listener(snapshot())
+
     return Subscription { [weak self] in self?.listeners.removeValue(forKey: id) }
   }
 
@@ -57,6 +61,7 @@ public final class Updates {
     guard actionTask == nil else { throw ActionError.alreadyInProgress }
 
     let task = Task { try await operation() }
+
     actionTask = task
     defer { actionTask = nil }
     try await task.value
@@ -67,12 +72,14 @@ public final class Updates {
     guard case .available = adapter.getUpdateState() else { throw ActionError.noUpdateAvailable }
 
     let proceeded = await hostControl.downloadUpdate()
+
     guard proceeded else { throw ActionError.held }
 
     if let outcome = terminalDownloadOutcome(
       adapter.getUpdateState(), lastError: adapter.getLastUpdateError)
     {
       try outcome.get()
+
       return
     }
 
@@ -85,12 +92,15 @@ public final class Updates {
   /// successful relaunch.
   private func applyDownloadedUpdate() async throws {
     guard let adapter, let hostControl else { throw ActionError.notReady }
+
     guard case .downloaded = adapter.getUpdateState() else {
       throw ActionError.nothingDownloadedYet
     }
 
     let proceeded = await hostControl.applyUpdate()
+
     guard proceeded else { throw ActionError.held }
+
     if case .failed = adapter.getUpdateState() {
       throw ActionError.failed(adapter.getLastUpdateError() ?? fallbackFailure())
     }
@@ -110,6 +120,7 @@ public final class Updates {
 
   private func publishStatus() {
     let status = snapshot()
+
     for listener in Array(listeners.values) { listener(status) }
   }
 
@@ -118,7 +129,9 @@ public final class Updates {
       let outcome = terminalDownloadOutcome(
         state, lastError: { self.adapter?.getLastUpdateError() })
     else { return }
+
     pendingDownload = nil
+
     switch outcome {
     case .success: waiter.resume()
     case .failure(let error): waiter.resume(throwing: error)
@@ -142,12 +155,14 @@ public final class Updates {
   func initialize(_ config: InitConfig) throws {
     if initialized {
       debugLog?("init() called again -- ignored, the SDK is already running")
+
       return
     }
 
     if config.projectToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
       throw BarrelConfigError("Barrel: init() requires a non-empty `projectToken`.")
     }
+
     if let interval = config.updates.checkInInterval, !interval.isFinite {
       throw BarrelConfigError("Barrel: `checkInInterval` must be finite.")
     }
@@ -157,6 +172,7 @@ public final class Updates {
     }
 
     initialized = true
+
     if config.debug {
       debugLog = environment.writeDebugLog
     } else {
@@ -170,23 +186,30 @@ public final class Updates {
 
     let appSupport = FileManager.default.urls(
       for: .applicationSupportDirectory, in: .userDomainMask)[0]
+
     let bundleId = Bundle.main.bundleIdentifier ?? "barrel-kit"
     let dataDir = environment.dataDirectory ?? appSupport.appendingPathComponent(bundleId)
     let installationIdPath = dataDir.appendingPathComponent("barrel-installation.json").path
     let bufferedFactsPath = dataDir.appendingPathComponent("barrel-buffered-facts.json").path
     let trustedKeyPath = dataDir.appendingPathComponent("barrel-trusted-key.json").path
+
     let versionExpectationPath = dataDir.appendingPathComponent("barrel-version-expectation.json")
       .path
 
     initialization = Task { [self] in
       let installationId = await installationIdStore.getOrCreate(filePath: installationIdPath)
+
       await bufferedFactsStore.configure(
         filePath: bufferedFactsPath, channel: config.updates.channel)
+
       _ = await trustedKeyStore.getOrCreate(
         filePath: trustedKeyPath, builtInKeyPEM: publicEd25519KeyPEM)
+
       await checkVersionExpectation(filePath: versionExpectationPath)
       let newAdapter = environment.makeAdapter(environment.hostBundle, bufferedFactsStore)
+
       await newAdapter.hydrateLastErrorFromBufferedFacts()
+
       if let updateFeedURL = config.updates.updateFeedURL {
         newAdapter.setFeedURL(updateFeedURL)
       }
@@ -199,11 +222,14 @@ public final class Updates {
 
       newAdapter.onStateChange { [weak self] state in
         self?.fireStateChanged(state)
+
         if case .available = state, autoDownload {
           Task { [weak self] in try? await self?.download() }
         }
       }
+
       newAdapter.onUpdateError { [weak self] _ in self?.publishStatus() }
+
       let newHostControl = HostControl(
         params: HostControlParams(
           connection: connection,
@@ -223,6 +249,7 @@ public final class Updates {
           syncApplyingState: { [weak self] in await self?.cadence?.syncBeforeApply() },
           log: debugLog,
           onEligibility: { [weak self] eligibility in self?.fireEligibilityChanged(eligibility) }))
+
       hostControl = newHostControl
 
       cadence = environment.scheduleCadence(
@@ -243,11 +270,14 @@ public final class Updates {
             guard let response else { return }  // fail open -- keep the last-known decision
             let trustedKeyPEM = await self.trustedKeyStore.current() ?? publicEd25519KeyPEM
             let parsed = verifyAndParseUpdateEligibility(response, publicKeyPEM: trustedKeyPEM)
+
             if let parsed { self.fireEligibilityChanged(parsed) }
+
             debugLog?(
               parsed != nil
                 ? "update eligibility: verified and updated"
                 : "update eligibility: verification failed")
+
             await self.trustedKeyStore.applyRotationIfPresent(response)
           },
           getUpdateEligibility: { [self] in self.snapshot().eligibility },
@@ -257,6 +287,7 @@ public final class Updates {
       // here too would race that sync for the debounce window.
       newAdapter.onReportableStateChange { [weak self] state in
         if case .applying = state { return }
+
         Task { await self?.cadence?.stateChanged() }
       }
     }
@@ -271,7 +302,9 @@ public final class Updates {
   }
 
   func stopCadence() async { await cadence?.stop() }
+
   func cadenceIsChecking() async -> Bool { await cadence?.isChecking() ?? false }
+
   func cadenceIntervalMs() async -> Double? { await cadence?.intervalMs() }
 
   func waitForActions() async {
@@ -290,12 +323,15 @@ public final class Updates {
     }
 
     let runningVersion = collectEnvironment().observedVersion
+
     if expectedVersion != runningVersion {
       let (failure, _) = buildFailureState(
         platform: "version-check", failureMode: .applyNotConfirmed, phase: .install,
         errorCode: "expected \(expectedVersion), running \(runningVersion)")
+
       await bufferedFactsStore.recordExpectedVersionError(failure, expectedVersion: expectedVersion)
     }
+
     await versionExpectationStore.clear(filePath: filePath)
   }
 
@@ -304,13 +340,16 @@ public final class Updates {
   /// unlike Electron's transparent `before-quit` event.
   public func applicationShouldTerminate() -> Bool {
     guard case .downloaded = adapter?.getUpdateState() else { return true }
+
     if termination == nil {
       let existingAction = actionTask
+
       termination = Task {
         _ = try? await existingAction?.value
         await hostControl?.applyUpdateForTermination()
       }
     }
+
     return false
   }
 }
@@ -333,6 +372,7 @@ private func terminalDownloadOutcome(
       ?? Updates.Failure(
         phase: .download, failureMode: .unknown, title: "Download failed", platform: "sparkle",
         errorCode: "unknown")
+
     return .failure(Updates.ActionError.failed(failure))
   default: return nil
   }

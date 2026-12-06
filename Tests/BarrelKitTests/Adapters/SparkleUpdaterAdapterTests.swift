@@ -8,6 +8,7 @@ import Testing
     let adapter = SparkleUpdaterAdapter(hostBundle: .main, bufferedFactsStore: BufferedFactsStore())
     var first: [Updates.State] = []
     var second: [Updates.State] = []
+
     adapter.onStateChange { first.append($0) }
     adapter.onStateChange { second.append($0) }
 
@@ -26,17 +27,22 @@ import Testing
     adapter.showDownloadInitiated(cancellation: {})
 
     var facts: [BufferedFact] = []
+
     for _ in 0..<50 {
       facts = await store.snapshot()
       if !facts.isEmpty { break }
+
       await Task.yield()
     }
 
     #expect(facts.count == 1)
+
     guard case .lifecycleState(let state, _, _, let occurrenceCount, _, _, _) = facts.first else {
       Issue.record("expected an .lifecycleState fact, got \(String(describing: facts.first))")
+
       return
     }
+
     #expect(state == .downloading(progress: nil))
     #expect(occurrenceCount == 1)
   }
@@ -61,6 +67,7 @@ import Testing
     let adapter = SparkleUpdaterAdapter(hostBundle: .main, bufferedFactsStore: BufferedFactsStore())
 
     var observed: Updates.State?
+
     adapter.onStateChange { observed = $0 }
     adapter.markApplying()
 
@@ -75,11 +82,13 @@ import Testing
     let adapter = SparkleUpdaterAdapter(hostBundle: .main, bufferedFactsStore: BufferedFactsStore())
     var first: [Updates.Failure] = []
     var second: [Updates.Failure] = []
+
     adapter.onUpdateError { first.append($0) }
     adapter.onUpdateError { second.append($0) }
 
     let error = NSError(
       domain: "SUSparkleErrorDomain", code: Int(SUError.releaseNotesError.rawValue))
+
     adapter.showUpdateReleaseNotesFailedToDownloadWithError(error)
 
     #expect(first.count == 1)
@@ -90,6 +99,7 @@ import Testing
   @Test @MainActor func quitAndInstallIssuesTheReplyWithoutChangingState() {
     var reportedChoice: SPUUserUpdateChoice?
     let adapter = SparkleUpdaterAdapter(hostBundle: .main, bufferedFactsStore: BufferedFactsStore())
+
     adapter.showReady(toInstallAndRelaunch: { choice in reportedChoice = choice })
     adapter.markApplying()
 
@@ -122,6 +132,7 @@ import Testing
   // from an in-memory `lastError` that a real check-in hasn't set yet.
   @Test @MainActor func getLastUpdateErrorFallsBackToTheMostRecentBufferedUpdateErrorFact() async {
     let store = BufferedFactsStore()
+
     await store.recordUpdateError(
       Updates.Failure(
         phase: .download, failureMode: .downloadTransportFailed, title: "stale title",
@@ -143,6 +154,7 @@ import Testing
   @Test @MainActor func showExtractionReceivedProgressDoesNotOverwriteAnAlreadySetDownloadProgress()
   {
     let adapter = SparkleUpdaterAdapter(hostBundle: .main, bufferedFactsStore: BufferedFactsStore())
+
     adapter.showDownloadDidReceiveExpectedContentLength(100)
     adapter.showDownloadDidReceiveData(ofLength: 40)
 
@@ -157,12 +169,14 @@ import Testing
   @Test @MainActor func showUpdateReleaseNotesFailedToDownloadWithErrorRecordsAReleaseNotesFailure()
   {
     let adapter = SparkleUpdaterAdapter(hostBundle: .main, bufferedFactsStore: BufferedFactsStore())
+
     let error = NSError(
       domain: "SUSparkleErrorDomain", code: Int(SUError.releaseNotesError.rawValue))
 
     adapter.showUpdateReleaseNotesFailedToDownloadWithError(error)
 
     let failure = adapter.getLastUpdateError()
+
     #expect(failure?.phase == .check)
     #expect(failure?.failureMode == .releaseNotesFailed)
     #expect(failure?.errorCode == "SUReleaseNotesError")
@@ -174,6 +188,7 @@ import Testing
   @Test @MainActor
   func showUpdateNotFoundWithErrorRecordsAFailureWhenTheHostCannotTakeTheFoundUpdate() {
     let adapter = SparkleUpdaterAdapter(hostBundle: .main, bufferedFactsStore: BufferedFactsStore())
+
     // Sparkle itself boxes the reason as `@(reason)` (an NSNumber) -- mirror
     // that here rather than a bare Int32, which doesn't bridge the same way.
     let error = NSError(
@@ -185,6 +200,7 @@ import Testing
     adapter.showUpdateNotFoundWithError(error, acknowledgement: {})
 
     let failure = adapter.getLastUpdateError()
+
     #expect(failure?.phase == .config)
     #expect(failure?.failureMode == .platformUnsupported)
     #expect(failure?.errorCode == "SPUNoUpdateFoundReasonSystemIsTooOld")
@@ -199,6 +215,7 @@ import Testing
   // this must not regress into treating every no-update-found as a failure.
   @Test @MainActor func showUpdateNotFoundWithErrorStaysIdleWhenGenuinelyCurrent() {
     let adapter = SparkleUpdaterAdapter(hostBundle: .main, bufferedFactsStore: BufferedFactsStore())
+
     let error = NSError(
       domain: "SUSparkleErrorDomain", code: Int(SUError.noUpdateError.rawValue),
       userInfo: [
@@ -222,10 +239,13 @@ import Testing
     #expect(adapter.getUpdateState() == .idle)
     #expect(adapter.getLastUpdateError() == nil)
   }
+
   @Test @MainActor func checkingCannotReplaceAnUpdateAlreadyReadyToApply() {
     var checks = 0
+
     let adapter = SparkleUpdaterAdapter(
       hostBundle: .main, bufferedFactsStore: BufferedFactsStore(), checkForUpdates: { checks += 1 })
+
     adapter.showReady(toInstallAndRelaunch: { _ in })
     adapter.checkForUpdates()
     #expect(checks == 0)

@@ -16,6 +16,7 @@ final class BufferWriteGate: @unchecked Sendable {
     get {
       condition.lock()
       defer { condition.unlock() }
+
       return currentMode
     }
     set {
@@ -53,6 +54,7 @@ final class BufferWriteGate: @unchecked Sendable {
   var blockedWrite: Bool {
     condition.lock()
     defer { condition.unlock() }
+
     return waiting
   }
 }
@@ -66,7 +68,9 @@ final class BufferPersistenceControls: @unchecked Sendable {
       if let gate = gates[path] { return gate }
 
       let gate = BufferWriteGate()
+
       gates[path] = gate
+
       return gate
     }
   }
@@ -76,18 +80,22 @@ let bufferPersistenceControls = BufferPersistenceControls()
 
 func installBufferPersistenceControl() {
   #if DEBUG
+
     PersistenceWriter.setBeforeQueuedWrite { path in
       bufferPersistenceControls.gate(for: path).beforeWrite()
     }
+
   #endif
 }
 
 func setBufferPersistence(path: String, mode: BufferPersistenceMode) async {
   let gate = bufferPersistenceControls.gate(for: path)
+
   gate.release()
   await PersistenceWriter.waitForPendingWrites()
 
   if gate.mode == .failed { try? FileManager.default.removeItem(atPath: path) }
+
   if mode == .failed {
     try? FileManager.default.removeItem(atPath: path)
     try? FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)

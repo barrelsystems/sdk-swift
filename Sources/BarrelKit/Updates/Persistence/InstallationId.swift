@@ -10,10 +10,12 @@ actor InstallationIdStore {
   func getOrCreate(filePath: String) async -> String {
     if cachedId == nil, let existing = readExisting(filePath: filePath) {
       cachedId = existing
+
       return existing
     }
 
     let id = cachedId ?? UUID().uuidString.lowercased()
+
     cachedId = id
     retryPersistence(filePath: filePath)
     await waitForPendingPersistence()
@@ -41,6 +43,7 @@ actor InstallationIdStore {
     guard let data = try? Data(contentsOf: URL(fileURLWithPath: filePath)),
       let parsed = try? JSONDecoder().decode([String: String].self, from: data)
     else { return nil }
+
     return parsed["installationId"]
   }
 }

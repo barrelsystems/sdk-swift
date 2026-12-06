@@ -6,9 +6,11 @@ import Testing
 @Suite struct BufferedFactsStoreTests {
   @Test func restartFailureRetainsExpectedVersionWithoutInventingItsChannel() async {
     let store = BufferedFactsStore()
+
     let failure = Updates.Failure(
       phase: .install, failureMode: .applyNotConfirmed,
       title: "Update not confirmed", platform: "version-check", errorCode: "mismatch")
+
     await store.recordExpectedVersionError(failure, expectedVersion: "2.0.0")
     let facts = await store.snapshot()
 
@@ -19,6 +21,7 @@ import Testing
 
   @Test func targetFactsSurviveEncodingAndKeepHistoricalContext() async throws {
     let store = BufferedFactsStore()
+
     await store.recordTargetVersion("2.0.0")
     await store.recordTargetVersion("2.0.0")
     await store.recordUpdateState(.downloaded)
@@ -34,6 +37,7 @@ import Testing
     #expect(decoded.map(\.targetVersionContext) == facts.map(\.targetVersionContext))
     let wire = try JSONEncoder().encode(toWireBufferedFact(facts[0]))
     let object = try #require(JSONSerialization.jsonObject(with: wire) as? [String: Any])
+
     #expect(object["kind"] as? String == "targetVersion")
     #expect(object["targetVersion"] as? String == "2.0.0")
     #expect(object["channel"] as? String == "stable")
@@ -45,6 +49,7 @@ import Testing
   // no `targetVersion` argument at all -- this must still carry context.
   @Test func stateAndErrorRecordedWithNoExplicitArgumentStillCarryTheKnownTarget() async {
     let store = BufferedFactsStore()
+
     await store.recordTargetVersion("3.0.0")
     await store.recordUpdateState(.downloaded)
     await store.recordUpdateError(
@@ -60,6 +65,7 @@ import Testing
 
   @Test func mergesARepeatedUpdateStateInsteadOfAppending() async {
     let store = BufferedFactsStore()
+
     await store.recordUpdateState(.checking)
     await store.recordUpdateState(.checking)
     let snapshot = await store.snapshot()
@@ -70,6 +76,7 @@ import Testing
 
   @Test func distinctUpdateStatesEachGetTheirOwnEntry() async {
     let store = BufferedFactsStore()
+
     await store.recordUpdateState(.checking)
     await store.recordUpdateState(.available(releaseNotes: nil))
     let snapshot = await store.snapshot()
@@ -79,30 +86,37 @@ import Testing
 
   @Test func clearOnlyRemovesExactlyTheSentSnapshot() async {
     let store = BufferedFactsStore()
+
     await store.recordUpdateState(.checking)
     let sent = await store.snapshot()
+
     // recorded after the snapshot was taken
     await store.recordUpdateState(.available(releaseNotes: nil))
     await store.clear(sent: sent)
 
     let remaining = await store.snapshot()
+
     #expect(remaining.count == 1)
     #expect(remaining[0] != sent[0])
   }
 
   @Test func acknowledgmentPreservesAnUnsentEqualValuedObservation() async throws {
     let store = BufferedFactsStore(now: { "2026-01-01T00:00:00Z" })
+
     await store.recordUpdateState(.checking)
     let sent = await store.snapshot()
+
     await store.recordUpdateState(.downloaded)
     await store.recordUpdateState(.checking)
     let before = await store.snapshot()
     let encoder = JSONEncoder()
+
     encoder.outputFormatting = .sortedKeys
     #expect(try encoder.encode(before[0]) == encoder.encode(before[2]))
 
     await store.clear(sent: sent)
     let remaining = await store.snapshot()
+
     #expect(remaining.count == 2)
     #expect(remaining == Array(before.suffix(2)))
 
@@ -112,11 +126,14 @@ import Testing
 
   @Test func acknowledgmentCannotClearAnEqualReplacementAfterEviction() async {
     let store = BufferedFactsStore(now: { "2026-01-01T00:00:00Z" })
+
     await store.recordUpdateState(.checking)
     let sent = await store.snapshot()
+
     for progress in 0..<32 {
       await store.recordUpdateState(.downloading(progress: progress))
     }
+
     await store.recordUpdateState(.checking)
     let before = await store.snapshot()
 
@@ -126,12 +143,14 @@ import Testing
 
   @Test func aFullBufferOfTerminalFactsIsNeverDisplacedByAnIntermediateOne() async {
     let store = BufferedFactsStore()
+
     // Fill the buffer with 32 distinct terminal ("failed") facts -- each
     // discriminated by a unique errorCode, so none merge.
     for i in 0..<32 {
       await store.recordUpdateState(
         .failed(category: .updater, failureMode: .unknown, errorCode: "code-\(i)"))
     }
+
     #expect(await store.snapshot().count == 32)
 
     // Checking is local activity and must never enter the reportable buffer.
@@ -142,6 +161,7 @@ import Testing
     #expect(
       !snapshot.contains {
         if case .lifecycleState(.checking, _, _, _, _, _, _) = $0 { return true }
+
         return false
       })
   }
@@ -151,11 +171,14 @@ import Testing
   // host process doesn't come back, so a full buffer must protect it too.
   @Test func applyingIsNeverDisplacedByAnIntermediateFact() async {
     let store = BufferedFactsStore()
+
     await store.recordUpdateState(.applying)
+
     for i in 0..<31 {
       await store.recordUpdateState(
         .failed(category: .updater, failureMode: .unknown, errorCode: "code-\(i)"))
     }
+
     #expect(await store.snapshot().count == 32)
 
     await store.recordUpdateState(.checking)
@@ -165,12 +188,14 @@ import Testing
     #expect(
       snapshot.contains {
         if case .lifecycleState(.applying, _, _, _, _, _, _) = $0 { return true }
+
         return false
       })
   }
 
   @Test func neverPersistsTitleAndRederivesItOnReloadFromDisk() async {
     let path = NSTemporaryDirectory() + "barrel-test-\(UUID().uuidString)/facts.json"
+
     defer { try? FileManager.default.removeItem(atPath: path) }
 
     let failure = Updates.Failure(
@@ -179,34 +204,43 @@ import Testing
       platform: "sparkle", errorCode: "test-code")
 
     let store = BufferedFactsStore()
+
     await store.configure(filePath: path)
     await store.recordUpdateError(failure)
     await PersistenceWriter.waitForPendingWrites()
 
     let onDisk = try? Data(contentsOf: URL(fileURLWithPath: path))
     let onDiskString = onDisk.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+
     #expect(!onDiskString.contains("title"))
     #expect(!onDiskString.contains("network layer"))
 
     // A fresh instance reloading from disk must still see a real title --
     // re-derived from `failureMode`, not read back from the file.
     let reloaded = BufferedFactsStore()
+
     await reloaded.configure(filePath: path)
     let snapshot = await reloaded.snapshot()
+
     guard case .updateError(let reloadedFailure, _, _, _, _, _, _) = snapshot.first else {
       Issue.record("expected a reloaded updateError fact")
+
       return
     }
+
     #expect(reloadedFailure.title == resolveFailureTitle(.downloadTransportFailed))
   }
 
   @Test func anIntermediateFactIsEvictedToMakeRoomForAnotherIntermediateFact() async {
     let store = BufferedFactsStore()
+
     await store.recordUpdateState(.checking)
+
     for i in 1..<32 {
       await store.recordUpdateState(
         .failed(category: .updater, failureMode: .unknown, errorCode: "code-\(i)"))
     }
+
     #expect(await store.snapshot().count == 32)
 
     await store.recordUpdateState(.available(releaseNotes: nil))
@@ -216,6 +250,7 @@ import Testing
     #expect(
       !snapshot.contains {
         if case .lifecycleState(.checking, _, _, _, _, _, _) = $0 { return true }
+
         return false
       })
     #expect(
@@ -223,6 +258,7 @@ import Testing
         if case .lifecycleState(.available(releaseNotes: nil), _, _, _, _, _, _) = $0 {
           return true
         }
+
         return false
       })
   }

@@ -1,6 +1,7 @@
 import Foundation
 
 private let maxBufferedFacts = 32
+
 private let terminalUpdateStates: Set<String> = [
   "downloaded", "applying", "failed", "update-cancelled",
 ]
@@ -40,6 +41,7 @@ extension BufferedFact: Codable {
     let occurrenceCount = try container.decode(Int.self, forKey: .occurrenceCount)
     let targetVersion = try container.decodeIfPresent(String.self, forKey: .targetVersion)
     let channel = try container.decodeIfPresent(String.self, forKey: .channel)
+
     switch kind {
     case "targetVersion":
       self = .targetVersion(
@@ -55,13 +57,16 @@ extension BufferedFact: Codable {
     case "updateError":
       let failureContainer = try container.nestedContainer(
         keyedBy: FailureCodingKeys.self, forKey: .failure)
+
       let failureMode = try failureContainer.decode(Updates.FailureMode.self, forKey: .failureMode)
+
       let failure = Updates.Failure(
         phase: try failureContainer.decode(Updates.Phase.self, forKey: .phase),
         failureMode: failureMode,
         title: resolveFailureTitle(failureMode),  // re-derived, never read back from disk
         platform: try failureContainer.decode(String.self, forKey: .platform),
         errorCode: try failureContainer.decode(String.self, forKey: .errorCode))
+
       self = .updateError(
         failure: failure,
         firstObservedAt: firstObservedAt, lastObservedAt: lastObservedAt,
@@ -74,8 +79,10 @@ extension BufferedFact: Codable {
 
   func encode(to encoder: Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
+
     try container.encodeIfPresent(targetVersionContext, forKey: .targetVersion)
     try container.encodeIfPresent(channelContext, forKey: .channel)
+
     switch self {
     case .targetVersion(_, let first, let last, let count, _, _):
       try container.encode("targetVersion", forKey: .kind)
@@ -90,8 +97,10 @@ extension BufferedFact: Codable {
       try container.encode(count, forKey: .occurrenceCount)
     case .updateError(let failure, let first, let last, let count, _, _, _):
       try container.encode("updateError", forKey: .kind)
+
       var failureContainer = container.nestedContainer(
         keyedBy: FailureCodingKeys.self, forKey: .failure)
+
       try failureContainer.encode(failure.phase, forKey: .phase)
       try failureContainer.encode(failure.failureMode, forKey: .failureMode)
       try failureContainer.encode(failure.platform, forKey: .platform)
@@ -108,12 +117,14 @@ extension BufferedFact: Codable {
     case .lifecycleState(_, let v, _, _, _, _, _), .updateError(_, let v, _, _, _, _, _): return v
     }
   }
+
   var lastObservedAt: String {
     switch self {
     case .targetVersion(_, _, let v, _, _, _): return v
     case .lifecycleState(_, _, let v, _, _, _, _), .updateError(_, _, let v, _, _, _, _): return v
     }
   }
+
   var occurrenceCount: Int {
     switch self {
     case .targetVersion(_, _, _, let v, _, _): return v
@@ -131,6 +142,7 @@ extension BufferedFact {
     case .targetVersion(let version, _, _, _, _, _): return version
     }
   }
+
   var channelContext: String? {
     switch self {
     case .lifecycleState(_, _, _, _, _, _, let channel),
@@ -149,18 +161,21 @@ private struct Classification {
 private func classify(_ fact: BufferedFact) -> Classification {
   let context =
     "\(String(describing: fact.channelContext)):\(String(describing: fact.targetVersionContext))"
+
   switch fact {
   case .targetVersion: return Classification(discriminant: "targetVersion:\(context)", priority: 1)
   case .updateError(let failure, _, _, _, _, _, _):
     let discriminant =
       "\(context):updateError:\(failure.phase.rawValue):\(failure.failureMode.rawValue)"
       + ":\(failure.platform):\(failure.errorCode)"
+
     return Classification(discriminant: discriminant, priority: 1)
   case .lifecycleState(let state, _, _, _, _, _, _):
     if case .failed(let category, let failureMode, let errorCode) = state {
       let discriminant =
         "\(context):lifecycleState:failed:\(category.rawValue):\(failureMode.rawValue)"
         + ":\(errorCode)"
+
       return Classification(discriminant: discriminant, priority: 1)
     }
 
@@ -212,6 +227,7 @@ actor BufferedFactsStore {
     guard let path = filePath, let data = try? JSONEncoder().encode(["facts": buffer]) else {
       return
     }
+
     PersistenceWriter.persist(path: path, data: data)
   }
 
@@ -219,9 +235,11 @@ actor BufferedFactsStore {
   func configure(filePath: String, channel: String = "stable") {
     self.filePath = filePath
     self.channel = channel
+
     guard let data = try? Data(contentsOf: URL(fileURLWithPath: filePath)),
       let parsed = try? JSONDecoder().decode([String: [BufferedFact]].self, from: data)
     else { return }
+
     buffer = parsed["facts"] ?? []
   }
 
@@ -241,6 +259,7 @@ actor BufferedFactsStore {
 
     targetVersion = version
     let now = now()
+
     await upsert(
       .targetVersion(
         version: version, firstObservedAt: now, lastObservedAt: now,
@@ -249,10 +268,12 @@ actor BufferedFactsStore {
 
   func recordUpdateState(_ state: Updates.State) async {
     let now = now()
+
     await upsert(
       .lifecycleState(
         state: state, firstObservedAt: now, lastObservedAt: now, occurrenceCount: 1,
         targetVersion: targetVersion, channel: targetVersion == nil ? nil : channel))
+
     switch state {
     case .idle, .failed, .updateCancelled: self.targetVersion = nil
     default: break
@@ -273,6 +294,7 @@ actor BufferedFactsStore {
     _ failure: Updates.Failure, targetVersion: String?, channel: String?
   ) async {
     let now = now()
+
     await upsert(
       .updateError(
         failure: failure, firstObservedAt: now, lastObservedAt: now, occurrenceCount: 1,
@@ -281,12 +303,16 @@ actor BufferedFactsStore {
 
   private func upsert(_ candidate: BufferedFact) async {
     let classification = classify(candidate)
+
     if let existing = buffer.last, classify(existing).discriminant == classification.discriminant {
       let existingIndex = buffer.count - 1
+
       buffer[existingIndex] = withMergedTimestamps(
         candidate, firstObservedAt: existing.firstObservedAt,
         occurrenceCount: existing.occurrenceCount + 1)
+
       await persistBuffer()
+
       return
     }
 
@@ -295,6 +321,7 @@ actor BufferedFactsStore {
       // A full buffer of terminal facts is never displaced by an incoming
       // intermediate one -- the incoming fact is dropped instead.
       if classify(buffer[evictionIndex]).priority > classification.priority { return }
+
       buffer.remove(at: evictionIndex)
     }
 
@@ -325,19 +352,25 @@ actor BufferedFactsStore {
 
   private func findEvictionCandidateIndex() -> Int? {
     var worstIndex: Int?
+
     for index in buffer.indices {
       guard let worst = worstIndex.map({ buffer[$0] }) else {
         worstIndex = index
+
         continue
       }
+
       let fact = buffer[index]
       let factPriority = classify(fact).priority
       let worstPriority = classify(worst).priority
+
       let isWorse =
         factPriority < worstPriority
         || (factPriority == worstPriority && fact.lastObservedAt < worst.lastObservedAt)
+
       if isWorse { worstIndex = index }
     }
+
     return worstIndex
   }
 }

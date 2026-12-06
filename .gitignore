@@ -6,3 +6,4 @@
 /Examples/*/Package.resolved
 .swiftpm
 .netrc
+.conformance-history.json

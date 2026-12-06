@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleName</key>
-  <string>Barrel SDK Example</string>
+  <string>Barrel Swift Example</string>
   <key>CFBundleIdentifier</key>
   <string>codes.barrel.sdk-swift.example</string>
   <key>CFBundleShortVersionString</key>

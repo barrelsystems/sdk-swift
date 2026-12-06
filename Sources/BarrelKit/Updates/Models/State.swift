@@ -34,6 +34,7 @@ extension Updates.State: Codable {
   public init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     let type = try container.decode(String.self, forKey: .type)
+
     switch type {
     case "idle": self = .idle
     case "checking": self = .checking
@@ -59,6 +60,7 @@ extension Updates.State: Codable {
 
   public func encode(to encoder: Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
+
     switch self {
     case .idle: try container.encode("idle", forKey: .type)
     case .checking: try container.encode("checking", forKey: .type)

@@ -16,7 +16,9 @@ extension Updates {
   @MainActor
   public final class Subscription {
     private var onRemove: (() -> Void)?
+
     init(onRemove: @escaping () -> Void) { self.onRemove = onRemove }
+
     public func remove() {
       onRemove?()
       onRemove = nil

@@ -15,6 +15,7 @@ if let config = ProcessInfo.processInfo.environment["BARREL_BUFFER_PROBE"],
 setvbuf(stdout, nil, _IOLBF, 0)
 let server = MinimalHttpServer { request in route(request) }
 let port = server.start()
+
 print("swift test-service listening on http://localhost:\(port)")
 Thread.detachNewThread { server.run() }
 RunLoop.main.run()

@@ -16,12 +16,15 @@ func route(_ request: HttpRequest) -> HttpResponse {
     else {
       return .empty(404)
     }
+
     let id = registry.create(createRequest)
+
     return .json(200, CreateAdapterResponse(id: id))
   }
 
   if request.method == "DELETE" && components.count == 2 && components[0] == "adapters" {
     registry.destroy(components[1])
+
     return .empty(204)
   }
 
@@ -29,6 +32,7 @@ func route(_ request: HttpRequest) -> HttpResponse {
     && components[2] == "commands"
   {
     guard let instance = registry.get(components[1]) else { return .empty(404) }
+
     guard let body = try? JSONSerialization.jsonObject(with: request.body) as? [String: Any],
       let command = body["command"] as? String
     else { return .empty(404) }
@@ -48,6 +52,7 @@ func route(_ request: HttpRequest) -> HttpResponse {
           NSError(domain: NSURLErrorDomain, code: NSURLErrorCannotConnectToHost),
           acknowledgement: {})
       }
+
       return .json(200, ResultWrapper<String?>(result: nil))
     case "getUpdateState":
       return .json(
@@ -68,6 +73,7 @@ func route(_ request: HttpRequest) -> HttpResponse {
       else {
         return .empty(404)
       }
+
       if command == "prepareAction" {
         runOnMain { instance.probe.prepare(stage: stage) }
       } else {
@@ -96,7 +102,9 @@ func route(_ request: HttpRequest) -> HttpResponse {
     else {
       return .empty(404)
     }
+
     let fraction = computeJitterFraction(installationId: body.installationId)
+
     return .json(200, JitterFractionResponse(fraction: fraction))
   }
 

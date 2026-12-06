@@ -17,6 +17,7 @@ final class UpdaterProbe {
 
   func checkForUpdates() {
     activity.checks += 1
+
     if available {
       offerUpdate()
     } else {
@@ -26,6 +27,7 @@ final class UpdaterProbe {
 
   func reportNoUpdate() {
     available = false
+
     adapter?.showUpdateNotFoundWithError(
       NSError(domain: "SUSparkleErrorDomain", code: Int(SUError.noUpdateError.rawValue)),
       acknowledgement: {})
@@ -33,6 +35,7 @@ final class UpdaterProbe {
 
   func offerUpdate(releaseNotes: String? = nil) {
     available = true
+
     adapter?.handleUpdateFound(version: "2.0.0", releaseNotes: releaseNotes) { [weak self] choice in
       if choice == .install {
         self?.activity.downloads += 1
@@ -43,6 +46,7 @@ final class UpdaterProbe {
 
   func prepare(stage: PreActionStage) {
     offerUpdate()
+
     if stage == .preApply {
       adapter?.showReady(toInstallAndRelaunch: { [weak self] choice in
         if choice == .install { self?.activity.applies += 1 }
