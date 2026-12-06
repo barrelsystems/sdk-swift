@@ -3,10 +3,12 @@ private let fnvPrime: UInt32 = 0x0100_0193
 
 private func fnv1a(_ input: String) -> UInt32 {
   var hash = fnvOffsetBasis
+
   for byte in input.utf8 {
     hash ^= UInt32(byte)
     hash = hash.multipliedReportingOverflow(by: fnvPrime).partialValue
   }
+
   return hash
 }
 

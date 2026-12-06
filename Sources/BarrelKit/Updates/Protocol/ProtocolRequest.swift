@@ -19,7 +19,9 @@ func postProtocolRequest<Body: Encodable>(_ params: PostProtocolRequestParams<Bo
   -> CheckInResponse?
 {
   guard let url = URL(string: "\(params.baseURL)/\(params.path)") else { return nil }
+
   var request = URLRequest(url: url, timeoutInterval: requestTimeout)
+
   request.httpMethod = "POST"
   request.setValue("Bearer \(params.projectToken)", forHTTPHeaderField: "authorization")
   request.setValue("application/json", forHTTPHeaderField: "content-type")
@@ -27,22 +29,28 @@ func postProtocolRequest<Body: Encodable>(_ params: PostProtocolRequestParams<Bo
   do {
     request.httpBody = try JSONEncoder().encode(params.body)
     let (data, response) = try await params.session.data(for: request)
+
     guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
       params.log?("\(params.label): received a non-2xx response")
+
       return nil
     }
 
     let parsed = try JSONDecoder().decode(CheckInResponse.self, from: data)
+
     guard parsed.protocolVersion == protocolVersion else {
       params.log?(
         "\(params.label): rejected unrecognized protocolVersion \(parsed.protocolVersion)")
+
       return nil
     }
 
     params.log?("\(params.label): succeeded")
+
     return parsed
   } catch {
     params.log?("\(params.label): failed (\(error.localizedDescription))")
+
     return nil
   }
 }

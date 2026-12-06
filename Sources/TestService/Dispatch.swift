@@ -18,6 +18,7 @@ func runBlocking<T: Sendable>(
 
   Task {
     let result = await operation()
+
     box.write { $0 = result }
     semaphore.signal()
   }
@@ -25,8 +26,10 @@ func runBlocking<T: Sendable>(
   guard semaphore.wait(timeout: .now() + timeout) == .success else {
     return fallback
   }
+
   guard let result = box.read({ $0 }) else {
     preconditionFailure("runBlocking: operation finished without producing a result")
   }
+
   return result
 }

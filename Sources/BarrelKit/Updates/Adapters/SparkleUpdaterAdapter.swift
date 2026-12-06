@@ -38,8 +38,10 @@ final class SparkleUpdaterAdapter: NSObject {
     self.checkForUpdatesOverride = checkForUpdates
     self.bufferedFactsStore = bufferedFactsStore
     super.init()
+
     updater = SPUUpdater(
       hostBundle: hostBundle, applicationBundle: hostBundle, userDriver: self, delegate: self)
+
     try? updater.start()
   }
 
@@ -49,6 +51,7 @@ final class SparkleUpdaterAdapter: NSObject {
 
   private func setState(_ newState: Updates.State) {
     let knownTarget = targetVersion
+
     // Every cycle-ending state leaves no update still pending apply, so
     // a stale target version can never carry into an unrelated later one.
     switch newState {
@@ -57,18 +60,23 @@ final class SparkleUpdaterAdapter: NSObject {
     default:
       break
     }
+
     state = newState
+
     if case .checking = newState {
       // Local activity only -- never buffered, never reportable.
     } else {
       reportableState = newState
       reportableRevision += 1
+
       Task {
         if let knownTarget { await bufferedFactsStore.recordTargetVersion(knownTarget) }
+
         await bufferedFactsStore.recordUpdateState(newState)
         for listener in onReportableStateChangeListeners { listener(newState) }
       }
     }
+
     for listener in onStateChangeListeners { listener(newState) }
   }
 
@@ -87,8 +95,10 @@ final class SparkleUpdaterAdapter: NSObject {
   func downloadUpdate() {
     guard let reply = pendingUpdateReply else {
       InternalDefects.record("adapter:download-before-available")
+
       return
     }
+
     reply(.install)
     pendingUpdateReply = nil
   }
@@ -105,18 +115,24 @@ final class SparkleUpdaterAdapter: NSObject {
   func quitAndInstall() {
     guard let reply = pendingInstallReply else {
       InternalDefects.record("adapter:install-before-downloaded")
+
       return
     }
+
     reply(.install)
     pendingInstallReply = nil
   }
 
   func getUpdateState() -> Updates.State { state }
+
   /// What a check-in actually reports -- excludes `.checking`. Use this,
   /// never `getUpdateState()`, anywhere the result crosses the wire.
   func getReportableUpdateState() -> Updates.State { reportableState }
+
   func getReportableStateRevision() -> UInt64 { reportableRevision }
+
   func getLastUpdateError() -> Updates.Failure? { lastError }
+
   /// The version currently available/downloaded, if any -- `nil` before
   /// `showUpdateFound` has ever fired.
   func getTargetVersion() -> String? { targetVersion }
@@ -144,14 +160,18 @@ final class SparkleUpdaterAdapter: NSObject {
   /// right after a failure would make `getLastUpdateError()` look clean.
   func hydrateLastErrorFromBufferedFacts() async {
     guard lastError == nil else { return }
+
     let mostRecent = await bufferedFactsStore.snapshot().compactMap {
       fact -> (Updates.Failure, String)? in
       guard case .updateError(let failure, _, let lastObservedAt, _, _, _, _) = fact else {
         return nil
       }
+
       return (failure, lastObservedAt)
     }.max { $0.1 < $1.1 }?.0
+
     guard let mostRecent else { return }
+
     // Recompute `title`, same as `buildFailureState` does, rather than
     // trusting whatever the buffered fact happened to carry.
     lastError = Updates.Failure(
@@ -173,6 +193,7 @@ extension SparkleUpdaterAdapter: SPUUpdaterDelegate {
     // Its completion callback must not count that one failure twice.
     if reportedDriverError === nativeError {
       reportedDriverError = nil
+
       return
     }
 
@@ -224,15 +245,19 @@ extension SparkleUpdaterAdapter: SPUUserDriver {
   /// exists -- a genuine failure; every other reason stays idle.
   func showUpdateNotFoundWithError(_ error: Error, acknowledgement: @escaping () -> Void) {
     reportedDriverError = error as NSError
+
     if let rawReason = (error as NSError).userInfo[SPUNoUpdateFoundReasonKey] as? Int,
       let reason = SPUNoUpdateFoundReason(rawValue: OSStatus(rawReason)),
       let (phase, failureMode) = mapSparkleNoUpdateFoundReason(reason)
     {
       applyFailure(
         phase: phase, failureMode: failureMode, errorCode: noUpdateFoundReasonCaseName(reason))
+
       acknowledgement()
+
       return
     }
+
     setState(.idle)
     acknowledgement()
   }
@@ -296,29 +321,38 @@ extension SparkleUpdaterAdapter {
 
   fileprivate func accumulateReceivedContentLength(_ length: UInt64) {
     receivedContentLength += length
+
     guard expectedContentLength > 0 else {
       setState(.downloading(progress: nil))
+
       return
     }
+
     let progress = Int(
       (Double(receivedContentLength) / Double(expectedContentLength) * 100).rounded())
+
     setState(.downloading(progress: min(progress, 100)))
   }
 
   fileprivate func recordFailure(_ error: Error) {
     let nsError = error as NSError
     let code = OSStatus(nsError.code)
+
     // Two SUError codes are routine outcomes, not failures.
     if code == SUError.noUpdateError.rawValue {
       setState(.idle)
+
       return
     }
+
     if code == SUError.installationCanceledError.rawValue {
       setState(.updateCancelled)
+
       return
     }
 
     let (phase, failureMode) = mapSparkleError(code)
+
     applyFailure(phase: phase, failureMode: failureMode, errorCode: sparkleErrorCaseName(code))
   }
 
@@ -330,12 +364,16 @@ extension SparkleUpdaterAdapter {
   ) {
     let (failure, failedState) = buildFailureState(
       platform: "sparkle", failureMode: failureMode, phase: phase, errorCode: errorCode)
+
     lastError = failure
     let knownTarget = targetVersion
+
     Task {
       if let knownTarget { await bufferedFactsStore.recordTargetVersion(knownTarget) }
+
       await bufferedFactsStore.recordUpdateError(failure)
     }
+
     setState(failedState)
     for listener in onUpdateErrorListeners { listener(failure) }
   }

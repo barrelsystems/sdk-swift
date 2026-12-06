@@ -16,14 +16,17 @@ func boundAttributes(_ attributes: [String: String]) -> [String: String] {
 
 private func truncateToByteLimit(_ value: String, maxBytes: Int) -> String {
   var encoded = Array(value.utf8)
+
   if encoded.count <= maxBytes { return value }
 
   while encoded.count > maxBytes {
     encoded.removeLast()
   }
+
   // Back off further if the cut landed mid-codepoint.
   while !encoded.isEmpty, String(bytes: encoded, encoding: .utf8) == nil {
     encoded.removeLast()
   }
+
   return String(decoding: encoded, as: UTF8.self)
 }

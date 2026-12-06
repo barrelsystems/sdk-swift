@@ -46,12 +46,15 @@ func updateEligibilityHoldsTheVendorCheck(
   guard let issuedAtDate = parseISO8601(issuedAt) else { return false }
   if now.timeIntervalSince(issuedAtDate) > holdCacheMaxAge { return false }
   if let until, let untilDate = parseISO8601(until), now > untilDate { return false }
+
   return true
 }
 
 private func parseISO8601(_ string: String) -> Date? {
   let withFractional = ISO8601DateFormatter()
+
   withFractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+
   return withFractional.date(from: string) ?? ISO8601DateFormatter().date(from: string)
 }
 
@@ -65,6 +68,7 @@ func startCadence(_ params: CadenceParams) -> CadenceTicker {
       "cadence: requested interval \(params.checkInInterval)s is below the \(minIntervalSeconds)s floor, clamped"
     )
   }
+
   if params.checkInInterval > maxIntervalSeconds {
     params.log?(
       "cadence: requested interval \(params.checkInInterval)s is above the \(maxIntervalSeconds)s ceiling, clamped"
@@ -77,6 +81,7 @@ func startCadence(_ params: CadenceParams) -> CadenceTicker {
   let jitteredInterval = ticker.clampedIntervalSeconds * (1 + jitterFraction)
 
   let bindings = CadenceBindings(interval: jitteredInterval, ticker: ticker)
+
   Task {
     await ticker.attach(bindings: bindings)
     await ticker.tick()
@@ -94,12 +99,15 @@ final class CadenceBindings {
 
   init(interval: TimeInterval, ticker: CadenceTicker) {
     intervalMs = interval * 1000
+
     timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { _ in
       Task { await ticker.tick() }
     }
+
     wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
       forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
     ) { _ in Task { await ticker.tick() } }
+
     activeObserver = NotificationCenter.default.addObserver(
       forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
     ) { _ in Task { await ticker.tick() } }
@@ -109,6 +117,7 @@ final class CadenceBindings {
     timer?.invalidate()
     if let wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver) }
     if let activeObserver { NotificationCenter.default.removeObserver(activeObserver) }
+
     timer = nil
     wakeObserver = nil
     activeObserver = nil
@@ -172,6 +181,7 @@ actor CadenceTicker {
 
   init(params: CadenceParams) {
     self.params = params
+
     self.clampedIntervalSeconds = min(
       max(params.checkInInterval, minIntervalSeconds), maxIntervalSeconds)
   }
@@ -183,8 +193,10 @@ actor CadenceTicker {
 
     if inFlight {
       params.log?("cadence: tick skipped, a check-in is already in flight")
+
       return
     }
+
     inFlight = true
     defer { finishCheckIn() }
 
@@ -194,6 +206,7 @@ actor CadenceTicker {
     // MUST NOT run while held -- a Hold gates the check itself, not just
     // the download/apply actions downstream of it.
     let updateEligibility = await MainActor.run { params.getUpdateEligibility() }
+
     if !updateEligibilityHoldsTheVendorCheck(
       updateEligibility, holdCacheMaxAge: params.holdCacheMaxAge)
     {
@@ -211,17 +224,22 @@ actor CadenceTicker {
 
     let targetFact = await params.getBufferedFacts().last {
       if case .targetVersion = $0 { return true }
+
       return false
     }
+
     if let targetFact, targetFact != lastTargetFact {
       lastTargetFact = targetFact
+
       if debounceWindow.isActive {
         await syncNow()
+
         return
       }
     }
 
     let needsLeadingSync = !debounceWindow.isActive
+
     if needsLeadingSync {
       debounceWindow.isActive = true
       debounceWindow.trailingSyncPending = false
@@ -233,9 +251,11 @@ actor CadenceTicker {
     // closes `stateSyncDebounceSeconds` after the *last* event, not the first.
     debounceWindow.task?.cancel()
     let debounceSeconds = params.stateSyncDebounceSeconds
+
     debounceWindow.task = Task { [weak self] in
       try? await Task.sleep(nanoseconds: UInt64(debounceSeconds * 1_000_000_000))
       guard !Task.isCancelled else { return }
+
       await self?.closeDebounceWindow()
     }
 
@@ -247,7 +267,9 @@ actor CadenceTicker {
 
     debounceWindow.isActive = false
     let needsTrailingSync = debounceWindow.trailingSyncPending
+
     debounceWindow.trailingSyncPending = false
+
     if needsTrailingSync {
       await syncNow()
     }
@@ -271,19 +293,23 @@ actor CadenceTicker {
     // A heartbeat may already include this transition before releasing us.
     let hasUnsentTarget = await params.getBufferedFacts().contains {
       if case .targetVersion = $0 { return true }
+
       return false
     }
+
     if stopped { return }
 
     if !hasUnsentTarget, let revision, let lastAttemptedRevision, revision <= lastAttemptedRevision
     {
       return
     }
+
     await performCheckIn()
   }
 
   private func releaseIdleWaiters() {
     let waiting = idleWaiters
+
     idleWaiters.removeAll()
     for waiter in waiting { waiter.resume() }
   }
@@ -298,9 +324,11 @@ actor CadenceTicker {
     // snapshot on ACK, is what keeps a fact recorded mid-flight from being
     // wiped alongside facts that were actually sent.
     let bufferedFacts = await params.getBufferedFacts()
+
     let (state, revision) = await MainActor.run {
       (params.getUpdateState(), params.getStateRevision?())
     }
+
     if let revision { lastAttemptedRevision = max(lastAttemptedRevision ?? 0, revision) }
 
     let response = await sendCheckIn(
@@ -313,6 +341,7 @@ actor CadenceTicker {
         log: params.log, session: params.session))
 
     if response != nil { await params.clearBufferedFacts(bufferedFacts) }
+
     await params.onEligibilityResponse(response)
   }
 }

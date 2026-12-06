@@ -37,8 +37,8 @@ subscription.remove()
 
 ## Example data flow
 
-The [app delegate](Examples/BasicSwiftApp/Sources/BasicSwiftApp/BasicSwiftAppApp.swift)
-initializes the native utility. The [SwiftUI view](Examples/BasicSwiftApp/Sources/BasicSwiftApp/ContentView.swift)
+The [app delegate](Examples/SwiftApp/Sources/SwiftApp/SwiftAppApp.swift)
+initializes the native utility. The [SwiftUI view](Examples/SwiftApp/Sources/SwiftApp/ContentView.swift)
 subscribes to `BarrelKit.shared.updates`, displays each status snapshot, and calls
 that same utility from the “Restart to update” button. Automatic download remains
 in the native SDK. Swift needs no IPC bridge;
@@ -49,7 +49,6 @@ the main-actor utility owns the lifecycle and validates every requested action.
 | Setting | Default | Purpose |
 | --- | --- | --- |
 | `projectToken` | Required | Non-secret identifier for this Barrel project; safe to embed in a shipped app. |
-| `baseURL` | Barrel endpoint | Reporting endpoint override for development. |
 | `debug` | `false` | Diagnostic logging. |
 | `updates` | Defaults below | Update-specific configuration. |
 
@@ -63,6 +62,14 @@ Fields inside `updates`:
 | `autoDownload` | `true` | Download available updates automatically. |
 | `updateFeedURL` | `SUFeedURL` | Override the appcast. |
 | `holdCacheMaxAge` | 24 hours | Cached Hold lifetime in seconds; maximum seven days. |
+
+### Advanced reporting endpoint
+
+Normally omit `baseURL` to report to Barrel Cloud at `https://ingest.barrel.codes`.
+The optional override supports controlled testing and support-directed endpoint changes.
+It preserves the SDK's existing signature-verification requirements.
+Configure `updates.updateFeedURL` for the application's update feed.
+An endpoint override does not provide a self-hosted Barrel service.
 
 ## Update controls
 
@@ -101,5 +108,5 @@ func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.Termin
 
 ## Examples and support
 
-- [Swift example](Examples/BasicSwiftApp)
+- [Swift example](Examples/SwiftApp)
 - [Report a problem](https://github.com/barrelsystems/sdk-swift/issues)

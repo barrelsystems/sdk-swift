@@ -47,12 +47,14 @@ import Testing
       (.installationError, .install, .unknown, "SUInstallationError"),
       (.downgradeError, .install, .installDowngradeBlocked, "SUDowngradeError"),
     ]
+
     #expect(cases.count == 31)
     #expect(Set(cases.map { $0.0.rawValue }).count == cases.count)
 
     for (code, phase, mode, errorCode) in cases {
       let adapter = SparkleUpdaterAdapter(
         hostBundle: .main, bufferedFactsStore: BufferedFactsStore())
+
       #expect(adapter.getLastUpdateError() == nil)
       var acknowledgements = 0
 
@@ -61,6 +63,7 @@ import Testing
         acknowledgement: { acknowledgements += 1 })
 
       let failure = adapter.getLastUpdateError()
+
       #expect(failure?.phase == phase)
       #expect(failure?.failureMode == mode)
       #expect(failure?.platform == "sparkle")
@@ -79,6 +82,7 @@ import Testing
 
   @Test @MainActor func cancellationAndNoUpdateAreNotFailures() {
     let adapter = SparkleUpdaterAdapter(hostBundle: .main, bufferedFactsStore: BufferedFactsStore())
+
     for (code, expected): (SUError, Updates.State) in [
       (.installationCanceledError, .updateCancelled), (.noUpdateError, .idle),
     ] {
@@ -92,10 +96,12 @@ import Testing
 
   @Test @MainActor func unknownErrorsRetainTheRawCodeAndPlatform() {
     let adapter = SparkleUpdaterAdapter(hostBundle: .main, bufferedFactsStore: BufferedFactsStore())
+
     adapter.showUpdaterError(
       NSError(domain: "SUSparkleErrorDomain", code: 999_999), acknowledgement: {})
 
     let failure = adapter.getLastUpdateError()
+
     #expect(failure?.failureMode == .unknown)
     #expect(failure?.phase == .unknown)
     #expect(failure?.platform == "sparkle")
@@ -104,12 +110,15 @@ import Testing
 
   @Test @MainActor func delegateOnlyAbortReportsCancellationAndFailure() {
     let adapter = SparkleUpdaterAdapter(hostBundle: .main, bufferedFactsStore: BufferedFactsStore())
+
     let updater = SPUUpdater(
       hostBundle: .main, applicationBundle: .main, userDriver: adapter, delegate: adapter)
+
     adapter.updater(
       updater,
       didAbortWithError: NSError(
         domain: "SUSparkleErrorDomain", code: Int(SUError.installationCanceledError.rawValue)))
+
     #expect(adapter.getUpdateState() == .updateCancelled)
     #expect(adapter.getLastUpdateError() == nil)
 
@@ -117,6 +126,7 @@ import Testing
       updater,
       didAbortWithError: NSError(
         domain: "SUSparkleErrorDomain", code: Int(SUError.downloadError.rawValue)))
+
     #expect(adapter.getLastUpdateError()?.failureMode == .downloadTransportFailed)
     #expect(
       adapter.getUpdateState()
@@ -127,10 +137,13 @@ import Testing
   @Test @MainActor func driverAndDelegateCallbacksCountOneFailureOnce() async {
     let store = BufferedFactsStore()
     let adapter = SparkleUpdaterAdapter(hostBundle: .main, bufferedFactsStore: store)
+
     let updater = SPUUpdater(
       hostBundle: .main, applicationBundle: .main, userDriver: adapter, delegate: adapter)
+
     let error = NSError(domain: "SUSparkleErrorDomain", code: Int(SUError.downloadError.rawValue))
     var states: [Updates.State] = []
+
     adapter.onStateChange { states.append($0) }
 
     adapter.showUpdaterError(error, acknowledgement: {})
@@ -139,21 +152,28 @@ import Testing
 
     for _ in 0..<100 {
       let facts = await store.snapshot()
+
       if facts.count >= 2 {
         let counts = facts.compactMap { fact -> Int? in
           guard case .updateError(_, _, _, let count, _, _, _) = fact else { return nil }
+
           return count
         }
+
         #expect(counts == [1])
+
         return
       }
+
       await Task.yield()
     }
+
     Issue.record("failure was not buffered")
   }
 
   @Test @MainActor func lifecycleCallbacksPreserveDownloadProgressDuringExtraction() {
     let adapter = SparkleUpdaterAdapter(hostBundle: .main, bufferedFactsStore: BufferedFactsStore())
+
     adapter.showUserInitiatedUpdateCheck(cancellation: {})
     #expect(adapter.getUpdateState() == .checking)
 

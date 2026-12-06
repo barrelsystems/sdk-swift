@@ -7,6 +7,7 @@ public final class BarrelKit {
   public let updates: Updates
 
   private init() { updates = Updates() }
+
   init(environment: RuntimeEnvironment) { updates = Updates(environment: environment) }
 
   public func initialize(_ config: InitConfig) throws {

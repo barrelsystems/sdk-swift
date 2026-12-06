@@ -29,6 +29,7 @@ func handleBufferCommand(_ command: String, body: [String: Any], instance: Adapt
   case "setBufferPersistence":
     guard let value = body["mode"] as? String, let mode = BufferPersistenceMode(rawValue: value)
     else { return .empty(400) }
+
     let path = runOnMain {
       instance.dataDirectory.appendingPathComponent("barrel-buffered-facts.json").path
     }
@@ -38,6 +39,7 @@ func handleBufferCommand(_ command: String, body: [String: Any], instance: Adapt
     let path = runOnMain {
       instance.dataDirectory.appendingPathComponent("barrel-buffered-facts.json").path
     }
+
     return .json(
       200,
       ResultWrapper(result: ["blockedWrite": bufferPersistenceControls.gate(for: path).blockedWrite]
@@ -50,6 +52,7 @@ func handleBufferCommand(_ command: String, body: [String: Any], instance: Adapt
 
     if command == "probeBufferExit" {
       guard let mode = body["mode"] as? String else { return .empty(400) }
+
       return probeBufferExit(mode: mode, facts: facts)
     }
 
@@ -65,6 +68,7 @@ func handleBufferCommand(_ command: String, body: [String: Any], instance: Adapt
         for fact in facts { await recordObservation(fact, store: store) }
       }
     }
+
     return .json(200, ResultWrapper<String?>(result: nil))
   case "getBufferedFacts", "clearBuffer":
     let store = runOnMain { instance.runtime.updates.bufferedFactsStore }
@@ -73,6 +77,7 @@ func handleBufferCommand(_ command: String, body: [String: Any], instance: Adapt
       runBlocking(fallback: ()) { await store.clear(sent: await store.snapshot()) }
       return .json(200, ResultWrapper<String?>(result: nil))
     }
+
     return .json(
       200, ResultWrapper(result: runBlocking(fallback: [BufferedFact]()) { await store.snapshot() })
     )

@@ -7,6 +7,7 @@ import Testing
   @Test func mapsSignatureMissingErrorsToVerify() {
     for code in [SUError.noPublicDSAFoundError, .insufficientSigningError] {
       let (phase, mode) = mapSparkleError(code.rawValue)
+
       #expect(phase == .verify)
       #expect(mode == .signatureMissing)
     }
@@ -15,6 +16,7 @@ import Testing
   @Test func mapsSignatureInvalidErrorsToVerify() {
     for code in [SUError.signatureError, .validationError] {
       let (phase, mode) = mapSparkleError(code.rawValue)
+
       #expect(phase == .verify)
       #expect(mode == .signatureInvalid)
     }
@@ -26,6 +28,7 @@ import Testing
       .invalidHostBundleIdentifierError, .incorrectAPIUsageError, .runningFromDiskImageError,
     ] {
       let (phase, mode) = mapSparkleError(code.rawValue)
+
       #expect(phase == .config)
       #expect(mode == .configInvalid)
     }
@@ -33,18 +36,21 @@ import Testing
 
   @Test func mapsInvalidHostVersionToPlatformUnsupported() {
     let (phase, mode) = mapSparkleError(SUError.invalidHostVersionError.rawValue)
+
     #expect(phase == .config)
     #expect(mode == .platformUnsupported)
   }
 
   @Test func mapsRunningTranslocatedToTranslocationBlocked() {
     let (phase, mode) = mapSparkleError(SUError.runningTranslocated.rawValue)
+
     #expect(phase == .config)
     #expect(mode == .translocationBlocked)
   }
 
   @Test func mapsAppcastParseErrorToManifestParseFailed() {
     let (phase, mode) = mapSparkleError(SUError.appcastParseError.rawValue)
+
     #expect(phase == .check)
     #expect(mode == .manifestParseFailed)
   }
@@ -52,6 +58,7 @@ import Testing
   @Test func mapsInstallMissingUpdateErrorsToInstall() {
     for code in [SUError.missingUpdateError, .missingInstallerToolError, .notValidUpdateError] {
       let (phase, mode) = mapSparkleError(code.rawValue)
+
       #expect(phase == .install)
       #expect(mode == .installMissingUpdate)
     }
@@ -60,6 +67,7 @@ import Testing
   @Test func mapsRelaunchErrorsToInstallRelaunchFailed() {
     for code in [SUError.relaunchError, .agentInvalidationError] {
       let (phase, mode) = mapSparkleError(code.rawValue)
+
       #expect(phase == .install)
       #expect(mode == .installRelaunchFailed)
     }
@@ -67,12 +75,14 @@ import Testing
 
   @Test func mapsInstallationErrorToUnknown() {
     let (phase, mode) = mapSparkleError(SUError.installationError.rawValue)
+
     #expect(phase == .install)
     #expect(mode == .unknown)
   }
 
   @Test func mapsAnUnrecognizedCodeToUnknown() {
     let (phase, mode) = mapSparkleError(999_999)
+
     #expect(phase == .unknown)
     #expect(mode == .unknown)
   }
@@ -90,6 +100,7 @@ import Testing
       .systemIsTooOld, .systemIsTooNew, .hardwareDoesNotSupportARM64,
     ] {
       let mapped = mapSparkleNoUpdateFoundReason(reason)
+
       #expect(mapped?.phase == .config)
       #expect(mapped?.failureMode == .platformUnsupported)
     }
@@ -114,6 +125,7 @@ import Testing
     // switch-exhaustiveness over it -- a version bump adding a case
     // compiles silently and needs this count to catch the drift.
     let knownSUErrorCaseCount = 33
+
     #expect(knownSparkleErrorCaseCount() == knownSUErrorCaseCount)
   }
 
@@ -124,6 +136,7 @@ import Testing
     let specialCased: Set<OSStatus> = [
       SUError.noUpdateError.rawValue, SUError.installationCanceledError.rawValue,
     ]
+
     for code in knownSparkleErrorCodes() where !specialCased.contains(code) {
       #expect(mapSparkleError(code).phase != .unknown)
     }

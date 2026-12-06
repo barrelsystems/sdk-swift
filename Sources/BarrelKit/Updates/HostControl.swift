@@ -35,6 +35,7 @@ final class HostControl {
 
   init(params: HostControlParams) {
     self.params = params
+
     params.adapter.onStateChange { [weak self] state in
       self?.stateChange = Task { await self?.handleStateChange(state) }
     }
@@ -48,9 +49,11 @@ final class HostControl {
         connection: params.connection,
         stage: stage, trustedKeyPEM: await params.getTrustedKeyPEM(), log: params.log,
         session: params.session))
+
     if let updateEligibility { params.onEligibility?(updateEligibility) }
 
     if case .held = updateEligibility { return false }
+
     return true
   }
 
@@ -58,7 +61,9 @@ final class HostControl {
   /// proceed -- `false` if a fresh pre-action check held it.
   private func attemptDownload() async -> Bool {
     guard await canProceed(stage: .preDownload) else { return false }
+
     params.adapter.downloadUpdate()
+
     return true
   }
 
@@ -73,6 +78,7 @@ final class HostControl {
   /// lifecycle state.
   func downloadUpdate() async -> Bool {
     guard case .available = params.adapter.getUpdateState() else { return false }
+
     return await attemptDownload()
   }
 
@@ -81,7 +87,9 @@ final class HostControl {
   func applyUpdate() async -> Bool {
     guard case .downloaded = params.adapter.getUpdateState() else { return false }
     guard await canProceed(stage: .preApply) else { return false }
+
     await proceedWithApply()
+
     return true
   }
 
@@ -89,8 +97,10 @@ final class HostControl {
   func applyUpdateForTermination() async {
     guard case .downloaded = params.adapter.getUpdateState() else {
       params.completeDeferredTermination()
+
       return
     }
+
     if await canProceed(stage: .preApply) {
       await proceedWithApply()
     } else {
@@ -105,6 +115,7 @@ final class HostControl {
       await params.recordVersionExpectation(version)
       awaitingApplyOutcome = true
     }
+
     params.adapter.markApplying()
     await params.syncApplyingState()
     params.adapter.quitAndInstall()

@@ -12,6 +12,7 @@ final class Locked<Value>: @unchecked Sendable {
   func read<T>(_ body: (Value) -> T) -> T {
     lock.lock()
     defer { lock.unlock() }
+
     return body(value)
   }
 

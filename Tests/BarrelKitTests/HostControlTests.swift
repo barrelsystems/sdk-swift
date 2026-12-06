@@ -9,10 +9,12 @@ import Testing
 
 private final class MockHostControlProtocol: URLProtocol {
   nonisolated(unsafe) static var statusCode = 200
+
   nonisolated(unsafe) static var body =
     #"{"protocolVersion":1,"updateEligibility":"{}","signature":"sig"}"#
 
   override class func canInit(with request: URLRequest) -> Bool { true }
+
   override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
   override func startLoading() {
@@ -21,8 +23,10 @@ private final class MockHostControlProtocol: URLProtocol {
         url: url, statusCode: Self.statusCode, httpVersion: nil, headerFields: nil)
     else {
       client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+
       return
     }
+
     client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
     client?.urlProtocol(self, didLoad: Data(Self.body.utf8))
     client?.urlProtocolDidFinishLoading(self)
@@ -33,7 +37,9 @@ private final class MockHostControlProtocol: URLProtocol {
 
 private func mockSession() -> URLSession {
   let config = URLSessionConfiguration.ephemeral
+
   config.protocolClasses = [MockHostControlProtocol.self]
+
   return URLSession(configuration: config)
 }
 
@@ -43,6 +49,7 @@ private func mockSession() -> URLSession {
   @Test func downloadUpdateIsANoOpWhenNoUpdateIsAvailable() async {
     MockHostControlProtocol.statusCode = 500
     let adapter = SparkleUpdaterAdapter(hostBundle: .main, bufferedFactsStore: BufferedFactsStore())
+
     let control = HostControl(
       params: HostControlParams(
         connection: BackendConnection(
@@ -58,6 +65,7 @@ private func mockSession() -> URLSession {
   @Test func applyUpdateIsANoOpBeforeAnythingHasDownloaded() async {
     MockHostControlProtocol.statusCode = 500
     let adapter = SparkleUpdaterAdapter(hostBundle: .main, bufferedFactsStore: BufferedFactsStore())
+
     let control = HostControl(
       params: HostControlParams(
         connection: BackendConnection(
@@ -67,6 +75,7 @@ private func mockSession() -> URLSession {
         session: mockSession()))
 
     let applied = await control.applyUpdate()
+
     #expect(applied == false)
     #expect(adapter.getUpdateState() == .idle)
   }
@@ -77,6 +86,7 @@ private func mockSession() -> URLSession {
     MockHostControlProtocol.statusCode = 200
     let adapter = SparkleUpdaterAdapter(hostBundle: .main, bufferedFactsStore: BufferedFactsStore())
     let observation = ApplySyncObservation()
+
     adapter.showReady(toInstallAndRelaunch: { _ in observation.installReplyIssued = true })
 
     let control = HostControl(
@@ -107,11 +117,13 @@ private func mockSession() -> URLSession {
     async throws
   {
     let privateKey = Curve25519.Signing.PrivateKey()
+
     MockHostControlProtocol.statusCode = 200
     MockHostControlProtocol.body = try signedEligibilityBody(type: "held", signedBy: privateKey)
 
     let adapter = SparkleUpdaterAdapter(hostBundle: .main, bufferedFactsStore: BufferedFactsStore())
     let observation = ApplySyncObservation()
+
     adapter.showReady(toInstallAndRelaunch: { _ in observation.installReplyIssued = true })
 
     let control = HostControl(

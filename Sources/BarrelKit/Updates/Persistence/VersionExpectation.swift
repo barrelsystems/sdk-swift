@@ -9,6 +9,7 @@ actor VersionExpectationStore {
     guard let data = try? Data(contentsOf: URL(fileURLWithPath: filePath)),
       let parsed = try? JSONDecoder().decode([String: String].self, from: data)
     else { return nil }
+
     return parsed["expectedVersion"]
   }
 

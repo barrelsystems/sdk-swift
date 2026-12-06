@@ -29,6 +29,7 @@ extension Updates.Eligibility: Codable {
     // Backend-authored notes for the pending update, distinct from the
     // native updater's own release notes carried on Updates.State.
     let releaseNotes = try container.decodeIfPresent(String.self, forKey: .releaseNotes)
+
     switch type {
     case "unrestricted":
       self = .unrestricted(issuedAt: issuedAt, environment: environment, releaseNotes: releaseNotes)
@@ -51,6 +52,7 @@ extension Updates.Eligibility: Codable {
 
   public func encode(to encoder: Encoder) throws {
     var container = encoder.container(keyedBy: CodingKeys.self)
+
     switch self {
     case .unrestricted(let issuedAt, let environment, let releaseNotes):
       try container.encode("unrestricted", forKey: .type)

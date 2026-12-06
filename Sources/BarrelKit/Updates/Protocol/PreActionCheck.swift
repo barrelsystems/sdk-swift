@@ -21,6 +21,7 @@ func checkPreAction(_ params: PreActionCheckParams) async -> Updates.Eligibility
     var installationId: String
     var stage: String
   }
+
   let body = Body(
     protocolVersion: protocolVersion, installationId: params.connection.installationId,
     stage: params.stage.rawValue)

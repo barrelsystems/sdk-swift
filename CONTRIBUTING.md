@@ -21,10 +21,10 @@ cd sdk-swift
 swift build
 ```
 
-The `Examples/BasicSwiftApp` package builds separately:
+The `Examples/SwiftApp` package builds separately:
 
 ```sh
-cd Examples/BasicSwiftApp
+cd Examples/SwiftApp
 swift build
 ```
 
@@ -36,7 +36,7 @@ Run the same checks CI runs, from the repo root:
 xcrun swift-format lint --strict --recursive Sources Tests Examples
 swift build -Xswiftc -warnings-as-errors
 swift test -Xswiftc -warnings-as-errors
-(cd Examples/BasicSwiftApp && swift build -Xswiftc -warnings-as-errors)
+(cd Examples/SwiftApp && swift build -Xswiftc -warnings-as-errors)
 ```
 
 Tests use Swift Testing (`@Suite`/`@Test`), not XCTest. CI also runs the
