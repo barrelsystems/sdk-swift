@@ -17,7 +17,8 @@ actor TrustedKeyStore {
 
     if let data = try? Data(contentsOf: URL(fileURLWithPath: filePath)),
       let parsed = try? JSONDecoder().decode([String: String].self, from: data),
-      let publicKeyPEM = parsed["publicKeyPEM"]
+      let publicKeyPEM = parsed["publicKeyPEM"],
+      ed25519PublicKey(fromPEM: publicKeyPEM) != nil
     {
       cachedKeyPEM = publicKeyPEM
 

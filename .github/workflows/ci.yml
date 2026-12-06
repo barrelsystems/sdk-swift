@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_call:
   pull_request:
     branches: [master]
   push:
@@ -15,10 +16,15 @@ permissions:
 
 jobs:
   verify:
+    needs: release-tooling
     runs-on: macos-15
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      - name: Release safety tests
+        shell: bash
+        run: bash scripts/test-release.sh
 
       - name: Swift style
         run: xcrun swift-format lint --strict --recursive Sources Tests Examples
@@ -72,3 +78,17 @@ jobs:
       - name: Show test-service diagnostics
         if: failure()
         run: cat "$RUNNER_TEMP/test-service.log" 2>/dev/null || true
+
+  release-tooling:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Check release scripts
+        run: shellcheck scripts/*.sh
+      - name: Test release boundary
+        run: bash scripts/test-release.sh
+      - name: Test registry and identity boundaries
+        run: |
+          bash scripts/test-key.sh
