@@ -7,10 +7,10 @@ Release reporting and update eligibility for macOS applications using Sparkle. R
 
 ## Install
 
-There is no tagged release yet. Install from source:
+Add the early-access beta to your Swift package dependencies:
 
 ```swift
-.package(url: "https://github.com/barrelsystems/sdk-swift", branch: "master")
+.package(url: "https://github.com/barrelsystems/sdk-swift", exact: "0.1.0-beta.1")
 ```
 
 Add the `BarrelKit` product and configure Sparkle's feed and verification key in

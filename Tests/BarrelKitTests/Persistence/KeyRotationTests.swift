@@ -183,4 +183,30 @@ private func baseResponse(
 
     #expect(await store.current() == nextPEM)
   }
+
+  @Test func rejectsARotationToAnotherAlgorithmAndIgnoresItsCachedKey() async throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let path = directory.appendingPathComponent("key.json")
+    let current = Curve25519.Signing.PrivateKey()
+    let currentPEM = testPublicKeyPEM(fromRawEd25519PublicKey: current.publicKey.rawRepresentation)
+    let next = Curve25519.Signing.PrivateKey()
+    let nextPEM = testPublicKeyPEM(fromRawEd25519PublicKey: next.publicKey.rawRepresentation)
+      .replacingOccurrences(of: "MCowBQYDK2Vw", with: "MCowBQYDK2Vu")
+    let store = TrustedKeyStore()
+    _ = await store.getOrCreate(filePath: path.path, builtInKeyPEM: currentPEM)
+    let signature = try current.signature(for: Data(nextPEM.utf8))
+
+    await store.applyRotationIfPresent(
+      baseResponse(
+        nextPublicKeyPem: nextPEM, nextPublicKeySignature: signature.base64EncodedString()))
+    #expect(await store.current() == currentPEM)
+
+    try JSONEncoder().encode(["publicKeyPEM": nextPEM]).write(to: path)
+    let restarted = TrustedKeyStore()
+    #expect(
+      await restarted.getOrCreate(filePath: path.path, builtInKeyPEM: currentPEM) == currentPEM)
+  }
+
 }

@@ -117,4 +117,23 @@ import Testing
 
     #expect(verifyAndParseUpdateEligibility(response, publicKeyPEM: pem) == nil)
   }
+
+  @Test(arguments: [0, 1, 8, 11])
+  func rejectsAlteredPublicKeyHeaders(index: Int) throws {
+    let privateKey = Curve25519.Signing.PrivateKey()
+    let pem = testPublicKeyPEM(fromRawEd25519PublicKey: privateKey.publicKey.rawRepresentation)
+    let body = pem.components(separatedBy: "\n").filter { !$0.contains("PUBLIC KEY") }.joined()
+    var der = try #require(Data(base64Encoded: body))
+    der[index] ^= 1
+    let alteredPEM =
+      "-----BEGIN PUBLIC KEY-----\n" + der.base64EncodedString()
+      + "\n-----END PUBLIC KEY-----\n"
+    let payload = #"{"type":"held","issuedAt":"x","environment":"test"}"#
+    let response = CheckInResponse(
+      protocolVersion: 1, updateEligibility: payload,
+      signature: try privateKey.signature(for: Data(payload.utf8)).base64EncodedString())
+
+    #expect(verifyAndParseUpdateEligibility(response, publicKeyPEM: alteredPEM) == nil)
+  }
+
 }
