@@ -52,7 +52,7 @@ each explanation self-contained. A comment is at most 3 lines.
 
 ## Function style
 
-Free functions for standalone/pure logic (e.g. `verifyAndParseUpdateEligibility`),
+Free functions for standalone/pure logic (e.g. `computeJitterFraction`),
 methods for anything that reads `self`. Mark a type `@MainActor` only when it
 genuinely touches UI-adjacent, main-thread-only APIs (e.g. `SPUUpdater`).
 

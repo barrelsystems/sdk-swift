@@ -4,9 +4,8 @@ import Foundation
 /// bumped only on a breaking change to its shape.
 let protocolVersion = 1
 
-/// Where and who: every protocol-level request (check-in, pre-action-check,
-/// and the cadence/host-control layers that trigger them) needs all three
-/// of these together, never a subset.
+/// Check-ins and explicit state synchronization share the same project
+/// and installation identity.
 struct BackendConnection: Sendable {
   var baseURL: String
   var projectToken: String
@@ -57,17 +56,7 @@ struct CheckInRequest: Encodable, Sendable {
   var checkInIntervalMs: Int
 }
 
-/// The raw response to a check-in, before its signature is verified and
-/// `updateEligibility` is parsed into an `Updates.Eligibility`.
+/// Acknowledges accepted reporting without controlling native update behavior.
 struct CheckInResponse: Decodable, Sendable {
   var protocolVersion: Int
-  /// JSON-encoded `Updates.Eligibility`, verified against `signature` before
-  /// parsing.
-  var updateEligibility: String
-  /// Base64-encoded signature over `updateEligibility`'s raw bytes.
-  var signature: String
-  /// A key-rotation announcement: a new key, signed by the key this
-  /// SDK currently trusts. Both absent when no rotation is in flight.
-  var nextPublicKeyPem: String?
-  var nextPublicKeySignature: String?
 }

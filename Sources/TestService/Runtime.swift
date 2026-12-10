@@ -28,10 +28,6 @@ final class AdapterInstance {
 
     do {
       try FileManager.default.createDirectory(at: dataDirectory, withIntermediateDirectories: true)
-
-      let key = try JSONEncoder().encode(["publicKeyPEM": request.publicKeyPem])
-
-      try key.write(to: dataDirectory.appendingPathComponent("barrel-trusted-key.json"))
     } catch { preconditionFailure("Could not create isolated SDK storage: \(error)") }
 
     if request.installationPersistence == "failed" {

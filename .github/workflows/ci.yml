@@ -89,6 +89,3 @@ jobs:
         run: shellcheck scripts/*.sh
       - name: Test release boundary
         run: bash scripts/test-release.sh
-      - name: Test registry and identity boundaries
-        run: |
-          bash scripts/test-key.sh

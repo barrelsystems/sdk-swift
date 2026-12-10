@@ -6,8 +6,6 @@ let minIntervalSeconds: TimeInterval = 15 * 60
 /// Keeps stuck-tier escalation meaningfully faster than the going-dark
 /// window regardless of configured interval.
 let maxIntervalSeconds: TimeInterval = 2 * 60 * 60
-let defaultHoldCacheMaxAge: TimeInterval = 24 * 60 * 60
-let maxHoldCacheMaxAge: TimeInterval = 7 * 24 * 60 * 60
 let sdkVersion = "0.1.0-beta.1"
 /// How long a burst of reportable adapter-state transitions (chiefly rapid
 /// download-progress updates) collapses into a single outgoing check-in.
@@ -27,35 +25,9 @@ struct CadenceParams: Sendable {
   /// Called only once ingestion ACKs the check-in that carried `sent` -- never optimistically.
   var clearBufferedFacts: @Sendable ([BufferedFact]) async -> Void
   var checkForUpdates: @MainActor () -> Void
-  var onEligibilityResponse: @MainActor (CheckInResponse?) async -> Void
-  var getUpdateEligibility: @MainActor () -> Updates.Eligibility?
-  var holdCacheMaxAge: TimeInterval
   /// Overridable only for tests -- production always uses the real 5s window.
   var stateSyncDebounceSeconds: TimeInterval = defaultStateSyncDebounceSeconds
   var session: URLSession = .shared
-}
-
-/// Honor only verified Holds within both their declared expiry and the configured maximum
-/// cache lifetime.
-func updateEligibilityHoldsTheVendorCheck(
-  _ updateEligibility: Updates.Eligibility?, holdCacheMaxAge: TimeInterval, now: Date = Date()
-)
-  -> Bool
-{
-  guard case .held(let issuedAt, _, _, let until, _) = updateEligibility else { return false }
-  guard let issuedAtDate = parseISO8601(issuedAt) else { return false }
-  if now.timeIntervalSince(issuedAtDate) > holdCacheMaxAge { return false }
-  if let until, let untilDate = parseISO8601(until), now > untilDate { return false }
-
-  return true
-}
-
-private func parseISO8601(_ string: String) -> Date? {
-  let withFractional = ISO8601DateFormatter()
-
-  withFractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-
-  return withFractional.date(from: string) ?? ISO8601DateFormatter().date(from: string)
 }
 
 /// Checks in on launch, then on a jittered interval, plus on
@@ -202,16 +174,7 @@ actor CadenceTicker {
 
     await params.retryInstallationPersistence()
 
-    // The vendor update-feed check piggybacks on this same cadence but
-    // MUST NOT run while held -- a Hold gates the check itself, not just
-    // the download/apply actions downstream of it.
-    let updateEligibility = await MainActor.run { params.getUpdateEligibility() }
-
-    if !updateEligibilityHoldsTheVendorCheck(
-      updateEligibility, holdCacheMaxAge: params.holdCacheMaxAge)
-    {
-      await MainActor.run { params.checkForUpdates() }
-    }
+    await MainActor.run { params.checkForUpdates() }
 
     await performCheckIn()
   }
@@ -342,6 +305,5 @@ actor CadenceTicker {
 
     if response != nil { await params.clearBufferedFacts(bufferedFacts) }
 
-    await params.onEligibilityResponse(response)
   }
 }

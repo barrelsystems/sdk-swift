@@ -26,71 +26,6 @@ import Testing
     }
   }
 
-  @Test func aHeldDecisionWithinCeilingHoldsTheVendorCheck() {
-    let updateEligibility = Updates.Eligibility.held(
-      issuedAt: ISO8601DateFormatter().string(from: Date().addingTimeInterval(-3600)),
-      environment: "production", reason: nil, until: nil, releaseNotes: nil)
-
-    #expect(updateEligibilityHoldsTheVendorCheck(updateEligibility, holdCacheMaxAge: 24 * 60 * 60))
-  }
-
-  @Test func noDecisionYetDoesNotHoldTheVendorCheck() {
-    #expect(!updateEligibilityHoldsTheVendorCheck(nil, holdCacheMaxAge: 24 * 60 * 60))
-  }
-
-  @Test func anUnrestrictedDecisionDoesNotHoldTheVendorCheck() {
-    let updateEligibility = Updates.Eligibility.unrestricted(
-      issuedAt: ISO8601DateFormatter().string(from: Date()), environment: "production",
-      releaseNotes: nil)
-
-    #expect(!updateEligibilityHoldsTheVendorCheck(updateEligibility, holdCacheMaxAge: 24 * 60 * 60))
-  }
-
-  @Test func anEligibleDecisionDoesNotHoldTheVendorCheck() {
-    let updateEligibility = Updates.Eligibility.eligible(
-      issuedAt: ISO8601DateFormatter().string(from: Date()), environment: "production",
-      priority: nil, releaseNotes: nil)
-
-    #expect(!updateEligibilityHoldsTheVendorCheck(updateEligibility, holdCacheMaxAge: 24 * 60 * 60))
-  }
-
-  @Test func aHeldDecisionOlderThanHoldCacheMaxAgeFailsOpen() {
-    let updateEligibility = Updates.Eligibility.held(
-      issuedAt: ISO8601DateFormatter().string(from: Date().addingTimeInterval(-2 * 60 * 60)),
-      environment: "production", reason: nil, until: nil, releaseNotes: nil)
-
-    #expect(!updateEligibilityHoldsTheVendorCheck(updateEligibility, holdCacheMaxAge: 60 * 60))
-  }
-
-  @Test func aHeldDecisionPastItsOwnUntilFailsOpenEvenUnderHoldCacheMaxAge() {
-    let updateEligibility = Updates.Eligibility.held(
-      issuedAt: ISO8601DateFormatter().string(from: Date().addingTimeInterval(-60)),
-      environment: "production", reason: nil,
-      until: ISO8601DateFormatter().string(from: Date().addingTimeInterval(-30)),
-      releaseNotes: nil)
-
-    #expect(!updateEligibilityHoldsTheVendorCheck(updateEligibility, holdCacheMaxAge: 24 * 60 * 60))
-  }
-
-  @Test func aHeldDecisionBeforeItsOwnUntilHoldsTheVendorCheck() {
-    let updateEligibility = Updates.Eligibility.held(
-      issuedAt: ISO8601DateFormatter().string(from: Date().addingTimeInterval(-60)),
-      environment: "production", reason: nil,
-      until: ISO8601DateFormatter().string(from: Date().addingTimeInterval(3600)),
-      releaseNotes: nil)
-
-    #expect(updateEligibilityHoldsTheVendorCheck(updateEligibility, holdCacheMaxAge: 24 * 60 * 60))
-  }
-
-  @Test @MainActor func initializeThrowsSynchronouslyWhenHoldCacheMaxAgeExceedsSevenDays() {
-    let config = InitConfig(
-      projectToken: "cred",
-      updates: Updates.Config(holdCacheMaxAge: 8 * 24 * 60 * 60))
-
-    #expect(throws: BarrelConfigError.self) {
-      try BarrelKit.shared.initialize(config)
-    }
-  }
 }
 
 /// Shared stub response plumbing for every mocked check-in in this file.
@@ -105,7 +40,7 @@ private class StubCheckInProtocol: URLProtocol {
 
   override func startLoading() {
     willRespond()
-    let body = #"{"protocolVersion":1,"updateEligibility":"{}","signature":"sig"}"#
+    let body = #"{"protocolVersion":1}"#
 
     guard let url = request.url,
       let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)
@@ -165,9 +100,6 @@ private func testCadenceParams(_ options: TestCadenceOptions) -> CadenceParams {
     getBufferedFacts: { [] },
     clearBufferedFacts: { _ in },
     checkForUpdates: {},
-    onEligibilityResponse: { _ in },
-    getUpdateEligibility: { nil },
-    holdCacheMaxAge: defaultHoldCacheMaxAge,
     stateSyncDebounceSeconds: options.debounceSeconds,
     session: options.session)
 }

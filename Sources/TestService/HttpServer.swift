@@ -14,7 +14,7 @@ struct HttpRequest {
 }
 
 /// Generous headroom over any real body this service's routes expect
-/// (base64 keys, check-in/eligibility JSON, event payloads -- all well under a
+/// (check-in JSON and event payloads -- all well under a
 /// few KB), while still bounding a harness-controlled `Content-Length`.
 private let maxRequestBodyBytes = 1 << 20  // 1 MiB
 

@@ -21,7 +21,6 @@ struct CreateAdapterRequest: Decodable {
   let installationPersistence: String?
   let channel: String?
   let checkInBaseUrl: String
-  let publicKeyPem: String
 }
 
 struct JitterFractionRequest: Decodable {
@@ -43,4 +42,9 @@ struct FactObservation: Codable, Sendable {
   let kind: String
   let state: Updates.State?
   let errorCode: String?
+}
+
+enum NativeActionStage: String {
+  case preDownload = "pre-download"
+  case preApply = "pre-apply"
 }

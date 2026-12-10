@@ -57,9 +57,6 @@ func route(_ request: HttpRequest) -> HttpResponse {
     case "getUpdateState":
       return .json(
         200, ResultWrapper(result: runOnMain { instance.runtime.updates.snapshot().state }))
-    case "getUpdateEligibility":
-      return .json(
-        200, ResultWrapper(result: runOnMain { instance.runtime.updates.snapshot().eligibility }))
     case "getLastUpdateError":
       return .json(
         200, ResultWrapper(result: runOnMain { instance.runtime.updates.snapshot().lastError }))
@@ -69,7 +66,8 @@ func route(_ request: HttpRequest) -> HttpResponse {
       runBlocking(fallback: ()) { await instance.runtime.updates.checkNow() }
       return .json(200, ResultWrapper<String?>(result: nil))
     case "prepareAction", "runAction":
-      guard let stageRaw = body["stage"] as? String, let stage = PreActionStage(rawValue: stageRaw)
+      guard let stageRaw = body["stage"] as? String,
+        let stage = NativeActionStage(rawValue: stageRaw)
       else {
         return .empty(404)
       }

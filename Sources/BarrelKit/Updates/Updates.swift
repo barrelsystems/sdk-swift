@@ -18,7 +18,6 @@ struct RuntimeEnvironment {
 @MainActor
 public final class Updates {
   var hostControl: HostControl?
-  private var lastKnownUpdateEligibility: Updates.Eligibility?
 
   private var listeners: [UUID: (Status) -> Void] = [:]
   private var pendingDownload: CheckedContinuation<Void, Error>?
@@ -26,12 +25,11 @@ public final class Updates {
   private var actionTask: Task<Void, Error>?
   private var termination: Task<Void, Never>?
 
-  /// `state` defaults to `.idle` and `eligibility`/`lastError` are `nil`
+  /// `state` defaults to `.idle` and `lastError` is `nil`
   /// before `initialize()` resolves.
   func snapshot() -> Status {
     Status(
       state: adapter?.getUpdateState() ?? .idle,
-      eligibility: lastKnownUpdateEligibility,
       lastError: adapter?.getLastUpdateError())
   }
 
@@ -45,9 +43,7 @@ public final class Updates {
     return Subscription { [weak self] in self?.listeners.removeValue(forKey: id) }
   }
 
-  /// Resolves once the download genuinely finishes (`.downloaded`), throws
-  /// `.cancelled`/`.failed` if it doesn't, and throws `.held` without
-  /// starting anything if a fresh pre-action check denies it.
+  /// Completes after verified native download, or throws the classified action error.
   public func download() async throws {
     try await runAction { try await self.downloadAvailableUpdate() }
   }
@@ -73,7 +69,7 @@ public final class Updates {
 
     let proceeded = await hostControl.downloadUpdate()
 
-    guard proceeded else { throw ActionError.held }
+    guard proceeded else { throw ActionError.noUpdateAvailable }
 
     if let outcome = terminalDownloadOutcome(
       adapter.getUpdateState(), lastError: adapter.getLastUpdateError)
@@ -99,7 +95,7 @@ public final class Updates {
 
     let proceeded = await hostControl.applyUpdate()
 
-    guard proceeded else { throw ActionError.held }
+    guard proceeded else { throw ActionError.nothingDownloadedYet }
 
     if case .failed = adapter.getUpdateState() {
       throw ActionError.failed(adapter.getLastUpdateError() ?? fallbackFailure())
@@ -111,11 +107,6 @@ public final class Updates {
   func fireStateChanged(_ state: Updates.State) {
     publishStatus()
     resolvePendingDownloadIfTerminal(state)
-  }
-
-  func fireEligibilityChanged(_ eligibility: Updates.Eligibility) {
-    lastKnownUpdateEligibility = eligibility
-    publishStatus()
   }
 
   private func publishStatus() {
@@ -149,7 +140,6 @@ public final class Updates {
   var adapter: SparkleUpdaterAdapter?
   let bufferedFactsStore = BufferedFactsStore()
   let installationIdStore = InstallationIdStore()
-  private var trustedKeyStore = TrustedKeyStore()
   private var versionExpectationStore = VersionExpectationStore()
 
   func initialize(_ config: InitConfig) throws {
@@ -167,10 +157,6 @@ public final class Updates {
       throw BarrelConfigError("Barrel: `checkInInterval` must be finite.")
     }
 
-    if let holdCacheMaxAge = config.updates.holdCacheMaxAge, holdCacheMaxAge > maxHoldCacheMaxAge {
-      throw BarrelConfigError("Barrel: `holdCacheMaxAge` must not exceed 7 days.")
-    }
-
     initialized = true
 
     if config.debug {
@@ -182,7 +168,6 @@ public final class Updates {
     let baseURL = config.baseURL ?? defaultBaseURL
     let checkInInterval = config.updates.checkInInterval ?? defaultIntervalSeconds
     let autoDownload = config.updates.autoDownload
-    let holdCacheMaxAge = config.updates.holdCacheMaxAge ?? defaultHoldCacheMaxAge
 
     let appSupport = FileManager.default.urls(
       for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -191,7 +176,6 @@ public final class Updates {
     let dataDir = environment.dataDirectory ?? appSupport.appendingPathComponent(bundleId)
     let installationIdPath = dataDir.appendingPathComponent("barrel-installation.json").path
     let bufferedFactsPath = dataDir.appendingPathComponent("barrel-buffered-facts.json").path
-    let trustedKeyPath = dataDir.appendingPathComponent("barrel-trusted-key.json").path
 
     let versionExpectationPath = dataDir.appendingPathComponent("barrel-version-expectation.json")
       .path
@@ -201,9 +185,6 @@ public final class Updates {
 
       await bufferedFactsStore.configure(
         filePath: bufferedFactsPath, channel: config.updates.channel)
-
-      _ = await trustedKeyStore.getOrCreate(
-        filePath: trustedKeyPath, builtInKeyPEM: publicEd25519KeyPEM)
 
       await checkVersionExpectation(filePath: versionExpectationPath)
       let newAdapter = environment.makeAdapter(environment.hostBundle, bufferedFactsStore)
@@ -232,9 +213,6 @@ public final class Updates {
 
       let newHostControl = HostControl(
         params: HostControlParams(
-          connection: connection,
-          getTrustedKeyPEM: { [self] in await self.trustedKeyStore.current() ?? publicEd25519KeyPEM
-          },
           adapter: newAdapter,
           recordVersionExpectation: { [self] version in
             await self.versionExpectationStore.set(
@@ -246,9 +224,7 @@ public final class Updates {
           completeDeferredTermination: {
             NSApplication.shared.reply(toApplicationShouldTerminate: true)
           },
-          syncApplyingState: { [weak self] in await self?.cadence?.syncBeforeApply() },
-          log: debugLog,
-          onEligibility: { [weak self] eligibility in self?.fireEligibilityChanged(eligibility) }))
+          syncApplyingState: { [weak self] in await self?.cadence?.syncBeforeApply() }))
 
       hostControl = newHostControl
 
@@ -265,23 +241,8 @@ public final class Updates {
           getStateRevision: { newAdapter.getReportableStateRevision() },
           getBufferedFacts: { await self.bufferedFactsStore.snapshot() },
           clearBufferedFacts: { sent in await self.bufferedFactsStore.clear(sent: sent) },
-          checkForUpdates: { newAdapter.checkForUpdates() },
-          onEligibilityResponse: { [self] response in
-            guard let response else { return }  // fail open -- keep the last-known decision
-            let trustedKeyPEM = await self.trustedKeyStore.current() ?? publicEd25519KeyPEM
-            let parsed = verifyAndParseUpdateEligibility(response, publicKeyPEM: trustedKeyPEM)
-
-            if let parsed { self.fireEligibilityChanged(parsed) }
-
-            debugLog?(
-              parsed != nil
-                ? "update eligibility: verified and updated"
-                : "update eligibility: verification failed")
-
-            await self.trustedKeyStore.applyRotationIfPresent(response)
-          },
-          getUpdateEligibility: { [self] in self.snapshot().eligibility },
-          holdCacheMaxAge: holdCacheMaxAge))
+          checkForUpdates: { newAdapter.checkForUpdates() }
+        ))
 
       // Applying uses the explicitly awaited HostControl path; scheduling it
       // here too would race that sync for the debounce window.
