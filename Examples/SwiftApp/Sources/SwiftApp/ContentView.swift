@@ -31,9 +31,7 @@ struct ContentView: View {
           Task {
             restarting = true
             defer { restarting = false }
-            do { try await BarrelKit.shared.updates.apply() } catch Updates.ActionError.held {
-              actionError = "This update isn’t ready yet. Please try again later."
-            } catch {
+            do { try await BarrelKit.shared.updates.apply() } catch {
               actionError = "The update couldn’t be installed. Please try again."
             }
           }

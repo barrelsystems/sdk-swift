@@ -1,12 +1,10 @@
 import Foundation
 
 extension Updates {
-  /// Complete local status; idle and absent eligibility/error before asynchronous
+  /// Complete local status; idle and absent error before asynchronous
   /// initialization.
   public struct Status: Sendable, Encodable {
     public let state: Updates.State
-    /// `nil` before the first verified check-in response.
-    public let eligibility: Updates.Eligibility?
     /// `nil` if nothing has failed this session.
     public let lastError: Updates.Failure?
   }

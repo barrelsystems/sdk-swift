@@ -87,7 +87,7 @@ private struct Body: Encodable { var value: String }
 
       return try jsonResponse(
         try #require(request.url), status: 200,
-        body: #"{"protocolVersion":1,"updateEligibility":"{}","signature":"sig"}"#)
+        body: #"{"protocolVersion":1}"#)
     }
 
     let response = await sendCheckIn(
@@ -134,7 +134,7 @@ private struct Body: Encodable { var value: String }
 
       return try jsonResponse(
         try #require(request.url), status: 200,
-        body: #"{"protocolVersion":1,"updateEligibility":"{}","signature":"sig"}"#)
+        body: #"{"protocolVersion":1}"#)
     }
 
     let response = await sendCheckIn(
@@ -152,7 +152,7 @@ private struct Body: Encodable { var value: String }
     MockURLProtocol.handler = { request in
       try jsonResponse(
         try #require(request.url), status: 200,
-        body: #"{"protocolVersion":1,"updateEligibility":"{}","signature":"sig"}"#)
+        body: #"{"protocolVersion":1}"#)
     }
 
     let response = await postProtocolRequest(
@@ -161,7 +161,7 @@ private struct Body: Encodable { var value: String }
         body: Body(value: "x"),
         label: "check-in", log: nil, session: mockSession()))
 
-    #expect(response?.updateEligibility == "{}")
+    #expect(response?.protocolVersion == 1)
   }
 
   @Test func failsOpenOnANon2xxResponse() async {
@@ -182,7 +182,7 @@ private struct Body: Encodable { var value: String }
     MockURLProtocol.handler = { request in
       try jsonResponse(
         try #require(request.url), status: 200,
-        body: #"{"protocolVersion":99,"updateEligibility":"{}","signature":"sig"}"#)
+        body: #"{"protocolVersion":99}"#)
     }
 
     let response = await postProtocolRequest(

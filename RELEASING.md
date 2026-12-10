@@ -40,11 +40,3 @@ No separate Swift registry or binary XCFramework is published. Update
 `swift test -Xswiftc -warnings-as-errors`, and build the example.
 The release workflow checks the version and attaches a source archive/checksum.
 After publication, test the exact beta version in a clean SwiftPM consumer.
-
-Before publication, verify the public key in `Sources/BarrelKit/Updates/Keys.swift`
-against the production signing identity.
-
-Set repository variable `EXPECTED_ELIGIBILITY_KEY_SHA256` to the independently
-verified production public key's DER SHA-256 fingerprint. This is public identity
-metadata, not a private signing key. Releases fail if it is absent or mismatched;
-do not populate it by blindly copying the source key being checked.

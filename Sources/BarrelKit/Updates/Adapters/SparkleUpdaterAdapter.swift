@@ -23,7 +23,7 @@ final class SparkleUpdaterAdapter: NSObject {
   private var onReportableStateChangeListeners: [(Updates.State) -> Void] = []
   private var onUpdateErrorListeners: [(Updates.Failure) -> Void] = []
 
-  // Stored replies: full-wrap means the host's own pre-action-check gates
+  // Stored replies: full-wrap means the host's own action callbacks coordinate
   // *when* these fire, not Sparkle's own automatic timing.
   private var pendingUpdateReply: ((SPUUserUpdateChoice) -> Void)?
   private var pendingInstallReply: ((SPUUserUpdateChoice) -> Void)?
@@ -89,9 +89,7 @@ final class SparkleUpdaterAdapter: NSObject {
     if let checkForUpdatesOverride { checkForUpdatesOverride() } else { updater.checkForUpdates() }
   }
 
-  /// Records an internal defect and no-ops if nothing is `available` yet
-  /// -- the host is expected to gate this itself, so reaching here means
-  /// the host's own pre-action check was bypassed.
+  /// Native download requires the availability callback’s retained reply.
   func downloadUpdate() {
     guard let reply = pendingUpdateReply else {
       InternalDefects.record("adapter:download-before-available")
@@ -109,9 +107,7 @@ final class SparkleUpdaterAdapter: NSObject {
     setState(.applying)
   }
 
-  /// Records an internal defect and no-ops if nothing has `downloaded`
-  /// yet -- the host is expected to gate this itself, so reaching here
-  /// means the host's own pre-action check was bypassed.
+  /// Native installation requires the downloaded callback’s retained reply.
   func quitAndInstall() {
     guard let reply = pendingInstallReply else {
       InternalDefects.record("adapter:install-before-downloaded")

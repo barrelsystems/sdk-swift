@@ -12,9 +12,9 @@ struct PostProtocolRequestParams<Body: Encodable> {
   var session: URLSession = .shared
 }
 
-/// Shared shape behind both `sendCheckIn` and `checkPreAction`: POST a signed
-/// body, reject a non-2xx or unrecognized `protocolVersion`, decode the
-/// common `CheckInResponse` envelope. Any failure fails open, returning `nil`.
+/// Shared shape behind `sendCheckIn`: POST a signed body, reject a non-2xx or
+/// unrecognized `protocolVersion`, decode the common `CheckInResponse`
+/// envelope. Any failure fails open, returning `nil`.
 func postProtocolRequest<Body: Encodable>(_ params: PostProtocolRequestParams<Body>) async
   -> CheckInResponse?
 {

@@ -44,7 +44,7 @@ final class UpdaterProbe {
     }
   }
 
-  func prepare(stage: PreActionStage) {
+  func prepare(stage: NativeActionStage) {
     offerUpdate()
 
     if stage == .preApply {

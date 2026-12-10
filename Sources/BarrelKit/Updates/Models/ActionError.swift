@@ -9,8 +9,6 @@ extension Updates {
     case nothingDownloadedYet
     /// A download is already in flight.
     case alreadyInProgress
-    /// A fresh pre-action check held this action.
-    case held
     /// The download was cancelled before finishing.
     case cancelled
     /// The download failed after starting.
@@ -23,7 +21,6 @@ extension Updates {
       case .noUpdateAvailable: return "No update is available to download."
       case .nothingDownloadedYet: return "Nothing has finished downloading yet to apply."
       case .alreadyInProgress: return "A download is already in progress."
-      case .held: return "This action is currently held by a verified eligibility decision."
       case .cancelled: return "The download was cancelled."
       case .failed(let failure): return failure.title
       case .notReady: return "Barrel has not finished initializing yet."
