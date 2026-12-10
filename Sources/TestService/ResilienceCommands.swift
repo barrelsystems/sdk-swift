@@ -66,4 +66,16 @@ private struct CadenceState: Encodable {
   let inFlight: Bool
   let logs: [String]
   let lifecycleEvents = ["foreground", "resume"]
+
+  private enum CodingKeys: String, CodingKey { case intervalMs, inFlight, logs, lifecycleEvents }
+
+  // Synthesis omits a nil intervalMs entirely; the harness requires an explicit null.
+  func encode(to encoder: Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+
+    try container.encode(intervalMs, forKey: .intervalMs)
+    try container.encode(inFlight, forKey: .inFlight)
+    try container.encode(logs, forKey: .logs)
+    try container.encode(lifecycleEvents, forKey: .lifecycleEvents)
+  }
 }
