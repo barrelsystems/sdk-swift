@@ -11,16 +11,14 @@ stay with you. Requires macOS 13 or later and Swift 6.
 
 ## Install
 
-Add the published beta to your Swift package dependencies, then add the
-`BarrelKit` product to your app target:
+In Xcode, choose **File → Add Package Dependencies** and paste the repository URL:
 
-```swift
-.package(url: "https://github.com/barrelsystems/sdk-swift", exact: "0.1.0-beta.1")
+```text
+https://github.com/barrelsystems/sdk-swift
 ```
 
-The example below follows current source; the published beta predates the
-observation-only integration. The integration guide identifies the source
-installation to use after these changes merge, before the next SDK release.
+Select the most recent release tag with an exact version requirement, then add
+the `BarrelKit` product to your app target.
 
 ## Connect your app
 

@@ -6,7 +6,7 @@ let minIntervalSeconds: TimeInterval = 15 * 60
 /// Keeps stuck-tier escalation meaningfully faster than the going-dark
 /// window regardless of configured interval.
 let maxIntervalSeconds: TimeInterval = 2 * 60 * 60
-let sdkVersion = "0.1.0-beta.1"
+let sdkVersion = "0.1.0-beta.2"
 /// How long a burst of reportable adapter-state transitions (chiefly rapid
 /// download-progress updates) collapses into a single outgoing check-in.
 let defaultStateSyncDebounceSeconds: TimeInterval = 5
